@@ -1,0 +1,9 @@
+# Example ExternalAgentAdapter bridge config for Opensky desktop agent.
+# Replace the command below with your local Opensky wrapper script.
+name: opensky-bridge
+model_id: opensky-local
+transport: subprocess
+command:
+  - python3
+  - examples/adapters/custom_stdio_wrapper.py
+timeout_seconds: 60.0

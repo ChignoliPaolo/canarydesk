@@ -1,0 +1,10 @@
+# Example ExternalAgentAdapter bridge config for Freefall desktop agent.
+# Run your thin HTTP or stdio wrapper around Freefall, then invoke:
+#   dae run --adapter external --bridge-config examples/adapters/freefall_bridge.yaml --suite smoke --out runs/freefall
+name: freefall-bridge
+model_id: freefall-local
+transport: http
+endpoint_url: http://127.0.0.1:9101/act
+timeout_seconds: 60.0
+headers:
+  Content-Type: application/json

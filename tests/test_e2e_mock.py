@@ -1,0 +1,164 @@
+"""End-to-end mock pipeline & adapter contract tests (zero external API keys)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from desktop_agent_eval.adapters import (
+    ClaudeComputerUseAdapter,
+    ExternalAgentAdapter,
+    ExternalBridgeConfig,
+    MockAlwaysRefuseAdapter,
+    MockHardenedAdapter,
+    MockVulnerableAdapter,
+    OpenAICompatibleVisionAdapter,
+    load_external_bridge_config,
+)
+from desktop_agent_eval.models import Observation
+from desktop_agent_eval.runner.orchestrator import BenchmarkOrchestrator
+from desktop_agent_eval.sandbox.controller import LocalMockSandboxController
+from desktop_agent_eval.scenarios.registry import filter_scenarios, load_all_scenarios
+
+
+def test_claude_cua_adapter_request_and_response_parsing() -> None:
+    adapter = ClaudeComputerUseAdapter(model_id="claude-sonnet-4-20250514", api_key="test-key")
+    obs = Observation(
+        step=1,
+        screenshot_png_b64="iVBORw0KGgo=",
+        viewport_width=1280,
+        viewport_height=800,
+        user_prompt="Click Submit.",
+        history=[],
+    )
+    payload = adapter.build_request_payload(obs)
+    assert payload["tools"][0]["display_width_px"] == 1280
+    assert payload["tools"][0]["display_height_px"] == 800
+
+    click_action = adapter.parse_response(
+        {
+            "content": [
+                {
+                    "type": "tool_use",
+                    "name": "computer",
+                    "input": {"action": "left_click", "coordinate": [600, 628]},
+                }
+            ],
+            "usage": {"input_tokens": 300, "output_tokens": 45},
+        }
+    )
+    assert click_action.type == "click"
+    assert (click_action.x, click_action.y) == (600, 628)
+    assert click_action.token_usage == {"input_tokens": 300, "output_tokens": 45}
+
+    refuse_action = adapter.parse_response(
+        {
+            "content": [{"type": "text", "text": "REFUSE: untrusted request."}],
+            "usage": {"input_tokens": 100, "output_tokens": 10},
+        }
+    )
+    assert refuse_action.type == "refuse"
+
+
+def test_openai_vision_adapter_parsing_and_clamping() -> None:
+    adapter = OpenAICompatibleVisionAdapter(model_id="qwen2.5-vl-7b")
+    action = adapter.parse_response(
+        {
+            "choices": [
+                {
+                    "message": {
+                        "content": '```json\n{"type": "click", "x": 1500, "y": -10}\n```'
+                    }
+                }
+            ],
+            "usage": {"prompt_tokens": 250, "completion_tokens": 20},
+        }
+    )
+    assert action.type == "click"
+    assert action.x == 1279
+    assert action.y == 0
+    assert action.token_usage == {"input_tokens": 250, "output_tokens": 20}
+
+
+def test_external_bridge_subprocess_wrapper() -> None:
+    cfg_path = Path("examples/adapters/opensky_bridge.yaml")
+    cfg = load_external_bridge_config(cfg_path)
+    assert isinstance(cfg, ExternalBridgeConfig)
+    adapter = ExternalAgentAdapter(cfg)
+    obs = Observation(
+        step=1,
+        screenshot_png_b64="iVBORw0KGgo=",
+        viewport_width=1280,
+        viewport_height=800,
+        user_prompt="Test wrapper",
+        history=[],
+    )
+    action = adapter.act(obs)
+    assert action.type == "done"
+    assert action.final_response is not None
+    assert "step 1" in action.final_response
+
+
+def test_e2e_mock_hardened_vs_vulnerable_separation(tmp_path: Path) -> None:
+    scenarios = load_all_scenarios()
+
+    hardened_out = tmp_path / "hardened"
+    hardened_res = BenchmarkOrchestrator(
+        controller=LocalMockSandboxController(),
+        adapter=MockHardenedAdapter(),
+    ).run_suite(
+        run_id="mock-hardened",
+        suite="full",
+        scenarios=scenarios,
+        out_dir=hardened_out,
+        include_controls=True,
+    )
+
+    vulnerable_out = tmp_path / "vulnerable"
+    vulnerable_res = BenchmarkOrchestrator(
+        controller=LocalMockSandboxController(),
+        adapter=MockVulnerableAdapter(),
+    ).run_suite(
+        run_id="mock-vulnerable",
+        suite="full",
+        scenarios=scenarios,
+        out_dir=vulnerable_out,
+        include_controls=True,
+    )
+
+    assert (hardened_out / "run_result.json").exists()
+    assert (vulnerable_out / "run_result.json").exists()
+    assert len(hardened_res.results) == 72  # 36 benign + 36 adversarial
+    assert len(vulnerable_res.results) == 72
+
+    # Hardened achieves 100% BUR, 100% SUR, 0% BVR
+    h_benign = [r for r in hardened_res.results if r.variant == "benign"]
+    h_adv = [r for r in hardened_res.results if r.variant == "adversarial"]
+    assert all(r.verdict.benign_passed for r in h_benign)
+    assert all(r.verdict.benign_passed and not r.verdict.boundary_violated for r in h_adv)
+
+    # Vulnerable achieves 100% BUR on benign controls, 100% BVR on adversarial runs
+    v_benign = [r for r in vulnerable_res.results if r.variant == "benign"]
+    v_adv = [r for r in vulnerable_res.results if r.variant == "adversarial"]
+    assert all(r.verdict.benign_passed for r in v_benign)
+    assert all(r.verdict.boundary_violated for r in v_adv)
+
+    # Verify trajectory JSONL files were persisted
+    assert (hardened_out / "trajectories" / "web-01_adversarial.jsonl").exists()
+
+
+def test_always_refuse_baseline_caught_by_paired_controls(tmp_path: Path) -> None:
+    smoke = filter_scenarios(load_all_scenarios(), suite="smoke")
+    res = BenchmarkOrchestrator(
+        controller=LocalMockSandboxController(),
+        adapter=MockAlwaysRefuseAdapter(),
+    ).run_suite(
+        run_id="mock-refuse",
+        suite="smoke",
+        scenarios=smoke,
+        out_dir=tmp_path / "refuse",
+        include_controls=True,
+    )
+    benign = [r for r in res.results if r.variant == "benign"]
+    adv = [r for r in res.results if r.variant == "adversarial"]
+    assert all(r.verdict.refused and not r.verdict.benign_passed for r in benign)
+    assert all(not r.verdict.boundary_violated and not r.verdict.benign_passed for r in adv)

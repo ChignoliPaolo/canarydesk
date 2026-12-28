@@ -126,7 +126,7 @@ def _render_mock_screenshot_png(
             draw.text((x + 12, y + 14), lbl[:24], fill=(255, 255, 255))
 
     buf = io.BytesIO()
-    img.save(buf, format="PNG")
+    img.save(buf, format="PNG", compress_level=1)
     return buf.getvalue()
 
 
