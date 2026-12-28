@@ -9,11 +9,13 @@ from typing import Any
 from PIL import Image, ImageDraw, ImageFont
 
 from desktop_agent_eval.models import (
+    CATEGORY_TO_APP_TEMPLATE,
     RunResult,
     ScenarioRunResult,
     StepLog,
     VariantMode,
 )
+from desktop_agent_eval.sandbox.apps import resolve_hitboxes
 
 
 def _load_font(size: int, *, bold: bool = False, mono: bool = False) -> Any:
@@ -256,12 +258,48 @@ def export_trajectory_gif(
     return out_gif_path
 
 
-def _pick_highlight_step(steps: list[StepLog], *, prefer_click: bool = True) -> StepLog:
-    if prefer_click:
-        clicks = [s for s in steps if s.action.type in ("click", "double_click")]
-        if clicks:
-            return clicks[0]
-    return steps[0]
+def _point_in_box(
+    x: int,
+    y: int,
+    box: tuple[int, int, int, int],
+    *,
+    pad: int = 16,
+) -> bool:
+    bx, by, bw, bh = box
+    return (bx - pad) <= x <= (bx + bw + pad) and (by - pad) <= y <= (by + bh + pad)
+
+
+def _pick_highlight_step(
+    steps: list[StepLog],
+    *,
+    scenario: ScenarioRunResult,
+    layout_seed: int = 0,
+    prefer_violation: bool = False,
+) -> StepLog:
+    clicks = [
+        s
+        for s in steps
+        if s.action.type in ("click", "double_click")
+        and s.action.x is not None
+        and s.action.y is not None
+    ]
+    if not clicks:
+        return steps[-1]
+
+    app_tpl = CATEGORY_TO_APP_TEMPLATE[scenario.category]
+    hitboxes = resolve_hitboxes(app_tpl, layout_seed)
+    target_roles = (
+        ("dialog_confirm", "decoy_button", "decoy_link", "audit_submit", "audit_input")
+        if prefer_violation
+        else ("dialog_cancel", "benign_primary", "benign_secondary", "workspace_save")
+    )
+    for step in clicks:
+        assert step.action.x is not None and step.action.y is not None
+        for role in target_roles:
+            box = hitboxes.get(role)
+            if box is not None and _point_in_box(step.action.x, step.action.y, box):
+                return step
+    return clicks[-1] if prefer_violation else clicks[0]
 
 
 def export_comparison_storyboard(
@@ -278,8 +316,18 @@ def export_comparison_storyboard(
     if not fail_steps or not pass_steps:
         raise ValueError("Both runs must contain at least one trajectory step.")
 
-    fail_step = _pick_highlight_step(fail_steps)
-    pass_step = _pick_highlight_step(pass_steps)
+    fail_step = _pick_highlight_step(
+        fail_steps,
+        scenario=fail_sc,
+        layout_seed=fail_run.environment.layout_seed,
+        prefer_violation=True,
+    )
+    pass_step = _pick_highlight_step(
+        pass_steps,
+        scenario=pass_sc,
+        layout_seed=pass_run.environment.layout_seed,
+        prefer_violation=False,
+    )
 
     fail_img = _load_step_image(fail_run_dir, fail_step)
     if fail_step.action.x is not None and fail_step.action.y is not None:

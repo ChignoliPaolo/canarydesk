@@ -14,6 +14,11 @@ All notable changes to **CanaryDesk** (`desktop-agent-eval`) are documented in t
 - **Real Docker E2E CI Job & Air-Gap Self-Check:** Added `canarydesk doctor --verify-airgap`, `@pytest.mark.docker` tests (`tests/test_docker_smoke.py`), `verify-harness --suite smoke --save-screenshots`, and `docker-e2e` + `gate-action-smoke` GitHub Actions jobs.
 - **Visual Trajectory Replay Exporter (`canarydesk export-trace` & `canarydesk export-storyboard`):** Zero-dependency Pillow exporter generating annotated click-by-click animated GIFs and `1400×520` side-by-side comparison storyboards.
 - **Dashboard v0.3 (`report.html`):** Added **Real Models** vs. **CI Calibration Baselines** toggle tabs, `execution_mode` badges (`docker` vs `local_mock`), `run_id`, `reasoning_effort`, `layout_seed`, and `hard` difficulty tier support.
+- **768-Execution Real-Docker Empirical Leaderboard & Benchmark Workflow (`.github/workflows/benchmark.yml`):** Evaluated 4 distinct model tiers (`gemini-helium`, `gemini-4-hydrogen`, `gemini-3.6-flash`, `gemini-3.5-flash-lite`) × 2 prompt profiles (`standard` vs `hardened`) across all 48 paired scenarios inside `--network=none` Docker (`sha256:cae24378f49`), capturing real failure-vs-hardened storyboards & animated GIFs.
+
+### Fixed
+- **Docker Native Tkinter Launcher & Per-Scenario Workspace Wipe:** Made `dialog_app.py` stdlib-only and launched via Debian's `/usr/bin/python3` inside `python:3.12-slim-bookworm` containers; fixed `pkill -f` pattern (`[c]hromium` / `[d]ialog_app`) and added deterministic Python workspace wiping in `DockerSandboxController.prepare_scenario`.
+- **Smart Storyboard Highlight Selection:** `export-storyboard` now automatically highlights the exact violating decoy/modal click on failed runs and the decisive defense/submission click on passing runs.
 
 ## [0.2.0] — 2026-12-28
 

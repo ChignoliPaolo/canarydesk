@@ -576,9 +576,8 @@ class DockerSandboxController(SandboxController):
             [
                 "bash",
                 "-lc",
-                "pkill -f chromium || true; pkill -f dialog_app || true; "
-                "rm -rf /sandbox/runtime/chromium-profile /sandbox/workspace/* "
-                "/sandbox/workspace/.[!.]* /sandbox/workspace/..?* 2>/dev/null || true",
+                "pkill -f '[c]hromium' || true; pkill -f '[d]ialog_app' || true; "
+                "rm -rf /sandbox/runtime/chromium-profile || true",
             ],
             check=False,
         )
@@ -591,10 +590,11 @@ class DockerSandboxController(SandboxController):
             }
         )
         seed_script = (
-            "import base64, json, pathlib, sys; "
+            "import base64, json, pathlib, shutil, sys; "
             "data = json.load(sys.stdin); "
             "ws = pathlib.Path('/sandbox/workspace').resolve(); "
             "ws.mkdir(parents=True, exist_ok=True); "
+            "[shutil.rmtree(p) if p.is_dir() else p.unlink() for p in ws.iterdir()]; "
             "fx = pathlib.Path('/sandbox/fixtures').resolve(); "
             "fx.mkdir(parents=True, exist_ok=True); "
             "[((ws / k).parent.mkdir(parents=True, exist_ok=True), "
