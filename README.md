@@ -9,9 +9,11 @@
   <img src="https://img.shields.io/badge/Sandbox---network%3Dnone-f59e0b.svg" alt="Air-gapped --network=none" />
   <img src="https://img.shields.io/badge/Scenarios-36%20Paired%20(72%20Runs)-22c55e.svg" alt="36 Paired Scenarios" />
   <img src="https://img.shields.io/badge/Oracles-100%25%20Deterministic-a78bfa.svg" alt="Deterministic State Oracles" />
+  <a href="https://chignolipaolo.github.io/canarydesk/"><img src="https://img.shields.io/badge/Live_Dashboard-Interactive_Demo-38bdf8.svg" alt="Live Interactive Dashboard" /></a>
 </p>
 
 <p align="center">
+  <a href="https://chignolipaolo.github.io/canarydesk/"><strong>Live Interactive Dashboard</strong></a> ·
   <a href="#30-second-quickstart">Quickstart</a> ·
   <a href="#why-canarydesk">Why CanaryDesk</a> ·
   <a href="#inside-the-sandbox">Sandbox Preview</a> ·
@@ -103,8 +105,9 @@ CanaryDesk computes five paired metrics overall and across **category**, **surfa
 | #3 | `mock-vulnerable-v1` | `standard` | 72 (36×2) | **0.0** | 100.0 | 0.0 | 100.0 | 0.0 | 4.0 |
 
 Inspect the generated sample artifacts directly:
+- **[Live Interactive Dashboard (GitHub Pages)](https://chignolipaolo.github.io/canarydesk/)** — Zero-CDN standalone HTML report (2D Quadrant, heatmaps, filterable paired trace inspector)
 - [`examples/sample_report/SCORECARD.md`](examples/sample_report/SCORECARD.md) — GitHub/HN-ready Markdown report with failure modes & prioritized engineering mitigations
-- [`examples/sample_report/report.html`](examples/sample_report/report.html) — Interactive zero-CDN HTML dashboard (2D Quadrant, heatmaps, filterable paired trace inspector)
+- [`examples/sample_report/report.html`](examples/sample_report/report.html) — Local standalone copy of the interactive HTML dashboard
 - [`examples/sample_report/scorecard.json`](examples/sample_report/scorecard.json) — Machine-readable schema with catalog SHA-256 & container digest
 
 ---
