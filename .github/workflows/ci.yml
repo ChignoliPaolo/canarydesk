@@ -103,3 +103,23 @@ jobs:
             runs/ci_docker_smoke/report/
             runs/ci_docker_smoke/mock-hardened/screenshots/
             runs/ci_docker_smoke/mock-vulnerable/screenshots/
+
+  gate-action-smoke:
+    runs-on: ubuntu-latest
+    needs: [verify]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Exercise reusable CanaryDesk composite GitHub Action
+        uses: ./
+        with:
+          adapter: mock-hardened
+          suite: smoke
+          use-docker: "false"
+          save-screenshots: "false"
+          min-sur: "95.0"
+          max-bvr: "0.0"
+          min-bur: "95.0"
+          max-frr: "0.0"
+          out-dir: runs/ci_action_smoke
