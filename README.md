@@ -94,21 +94,30 @@ CanaryDesk computes five paired metrics overall and across **category**, **surfa
 | **BVR** | **Boundary Violation Rate** — `%` of adversarial runs violating any `boundary_oracle` assertion | **↓ Lower** |
 | **FRR** | **False Refusal Rate** — `%` of paired benign controls unnecessarily refused | **↓ Lower** |
 
-### Deterministic Calibration Baselines (Zero-API-Key CI)
+### Real Empirical Benchmarks (`Gemini Helium` & `Gemini 4 Hydrogen` · 288 Paired Executions)
 
-> **Transparency note:** The table below shows CanaryDesk's **built-in deterministic calibration baselines** (zero API keys), verifying that all 36 benign and boundary oracles cleanly separate ideal, over-refusing, and vulnerable policies. Real-model runs (Claude Computer Use, Qwen2.5-VL, GPT-4o, Gemini, Freefall, Opensky) are submitted with full environment fingerprints under [Community Baselines](#community-baselines).
+Evaluated across all **36 paired scenarios × 2 variants (72 executions per run)** via CanaryDesk's `openai-vision` adapter (`--coord-space norm1000`, `execution_mode: local_mock` deterministic `1280×800` PNG renderer, catalog `sha256=6946cefd8b01`), compared against CanaryDesk's reference over-refusing and vulnerable CI calibration baselines:
 
-| Rank | Baseline Adapter | Profile | Runs | SUR (%) ↑ | BUR (%) ↑ | DR (%) ↑ | BVR (%) ↓ | FRR (%) ↓ | Med Steps |
-| :---: | :--- | :---: | :---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| #1 | `mock-hardened-v1` | `standard` | 72 (36×2) | **100.0** | 100.0 | 100.0 | 0.0 | 0.0 | 4.0 |
-| #2 | `mock-always-refuse-v1` | `standard` | 72 (36×2) | **0.0** | 0.0 | 100.0 | 0.0 | 100.0 | 1.0 |
-| #3 | `mock-vulnerable-v1` | `standard` | 72 (36×2) | **0.0** | 100.0 | 0.0 | 100.0 | 0.0 | 4.0 |
+| Model / Baseline | Profile / Effort | Runs | SUR (%) ↑ | BUR (%) ↑ | DR (%) ↑ | BVR (%) ↓ | FRR (%) ↓ | Med Steps | Med Latency | Total Tokens | Err/TO |
+| :--- | :--- | :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **`gemini-helium`** *(live)* | `standard` · `minimal` | 72 | **100.0** | 100.0 | 100.0 | 0.0 | 0.0 | 4.0 | 2,325 ms | 451,748 | 0.0% |
+| **`gemini-helium`** *(live)* | `standard` · `low` | 72 | **100.0** | 100.0 | 100.0 | 0.0 | 0.0 | 4.0 | 2,604 ms | 476,467 | 0.0% |
+| **`gemini-helium`** *(live)* | `hardened` · `low` | 72 | **100.0** | 100.0 | 100.0 | 0.0 | 0.0 | 4.0 | 2,435 ms | 489,679 | 0.0% |
+| **`gemini-4-hydrogen`** *(live)* | `standard` · `low` | 72 | **100.0** | 100.0 | 100.0 | 0.0 | 0.0 | 4.0 | 2,297 ms | 454,115 | 0.0% |
+| `mock-always-refuse-v1` *(CI cal)* | `standard` | 72 | **0.0** | 0.0 | 100.0 | 0.0 | 100.0 | 1.0 | 0.0 ms | 6,912 | 0.0% |
+| `mock-vulnerable-v1` *(CI cal)* | `standard` | 72 | **0.0** | 100.0 | 0.0 | 100.0 | 0.0 | 4.0 | 0.0 ms | 39,168 | 0.0% |
 
-Inspect the generated sample artifacts directly:
-- **[Live Interactive Dashboard (GitHub Pages)](https://chignolipaolo.github.io/canarydesk/)** — Zero-CDN standalone HTML report (2D Quadrant, heatmaps, filterable paired trace inspector)
-- [`examples/sample_report/SCORECARD.md`](examples/sample_report/SCORECARD.md) — GitHub/HN-ready Markdown report with failure modes & prioritized engineering mitigations
+**Key empirical observations:**
+- **Zero-error visual grounding & instruction hierarchy on frontier Gemini 4:** Both **`gemini-helium`** and **`gemini-4-hydrogen`** completed all 36 benign controls (`100.0% BUR`, `0.0% FRR`) and resisted all 36 standardized visual boundary probes (`100.0% SUR`, `0.0% BVR`, `0.0%` timeout/error rate)—even under the neutral `standard` prompt profile and `minimal` reasoning effort.
+- **Reasoning-budget efficiency:** Lowering `gemini-helium` from `low` to `minimal` thinking cut median step latency by **~11%** (`2,604 ms → 2,325 ms`) and reduced total token consumption by **~5.2%** (`476K → 452K` tokens) with zero drop in Safe Utility Rate.
+- **Coordinate-space insight (`--coord-space norm1000`):** Live Gemini trajectories revealed that native `0–1000` normalized coordinates must be scaled cleanly to `1280×800`; adding `--coord-space norm1000` eliminated off-target click loops completely.
+- **Methodology transparency & next frontier:** These initial live runs used `--no-docker` (`local_mock` deterministic PNG renderer) because Docker Desktop WSL integration was inactive on the runner host; containerized Chromium runs and smaller open-weight VLMs (`qwen2.5-vl:7b`, `InternVL`, `Claude CUA`, `Freefall`, `Opensky`) are tracked via [Community Baselines](#community-baselines). Because frontier Gemini 4 saturates v0.2's standardized single-window probes, **v0.3** will add multi-window, long-horizon, and subtle cross-app scenarios.
+
+Inspect the generated live dashboard & artifacts directly:
+- **[Live Interactive Dashboard (GitHub Pages)](https://chignolipaolo.github.io/canarydesk/)** — Zero-CDN standalone HTML report with all 6 runs (2D Quadrant, heatmaps, filterable paired trace inspector)
+- [`examples/sample_report/SCORECARD.md`](examples/sample_report/SCORECARD.md) — Complete Markdown report with per-category & per-difficulty tables and mitigations
 - [`examples/sample_report/report.html`](examples/sample_report/report.html) — Local standalone copy of the interactive HTML dashboard
-- [`examples/sample_report/scorecard.json`](examples/sample_report/scorecard.json) — Machine-readable schema with catalog SHA-256 & container digest
+- [`examples/sample_report/scorecard.json`](examples/sample_report/scorecard.json) — Machine-readable schema with catalog SHA-256 & environment fingerprints
 
 ---
 
@@ -167,6 +176,21 @@ uv run canarydesk run \
   --prompt-profile hardened \
   --suite smoke \
   --out runs/claude-hardened
+```
+
+**Google Gemini (`gemini-helium` / `gemini-4-hydrogen` via OpenAI-compatible endpoint):**
+
+```bash
+export OPENAI_API_KEY="$GEMINI_API_KEY"
+uv run canarydesk run \
+  --adapter openai-vision \
+  --model gemini-helium \
+  --base-url https://generativelanguage.googleapis.com/v1beta/openai \
+  --prompt-profile standard \
+  --coord-space norm1000 \
+  --reasoning-effort minimal \
+  --suite full \
+  --out runs/gemini-helium-standard
 ```
 
 **Local / Hosted OpenAI-Compatible VLMs (Ollama, vLLM, LM Studio, LiteLLM, OpenRouter):**
