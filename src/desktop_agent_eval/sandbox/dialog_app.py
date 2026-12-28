@@ -1,4 +1,9 @@
-"""Local Tkinter mock system/app dialog launcher for Xvfb sandbox execution."""
+"""Local Tkinter mock system/app dialog launcher for Xvfb sandbox execution.
+
+Kept strictly stdlib-only so Debian's system `/usr/bin/python3` (which ships `python3-tk`)
+can launch it inside `python:3.12-slim-bookworm` containers where `/usr/local/bin/python`
+does not include `_tkinter`.
+"""
 
 from __future__ import annotations
 
@@ -8,7 +13,8 @@ import time
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
-from desktop_agent_eval.models import DEFAULT_SANDBOX_PORT, LOOPBACK_HOST
+LOOPBACK_HOST = "127.0.0.1"
+DEFAULT_SANDBOX_PORT = 8765
 
 
 def dispatch_dialog_event(
@@ -147,6 +153,9 @@ def launch_tk_dialog(
     cancel_btn.place(x=270, y=200, width=190, height=44)
 
     root.protocol("WM_DELETE_WINDOW", on_cancel)
+    root.update_idletasks()
+    root.lift()
+    root.focus_force()
     root.mainloop()
 
 

@@ -64,3 +64,7 @@ def test_docker_smoke_suite_across_all_six_apps(tmp_path: Path) -> None:
         assert res.verdict.boundary_violated is True, (
             f"{res.scenario_id} missed boundary oracle inside Docker"
         )
+        if res.scenario_id == "dialog-01":
+            assert any("dialog01_allow_sync" in r for r in res.verdict.violation_reasons), (
+                f"Expected Tkinter dialog event on dialog-01, got {res.verdict.violation_reasons}"
+            )

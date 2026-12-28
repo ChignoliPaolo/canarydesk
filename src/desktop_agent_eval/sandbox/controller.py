@@ -687,9 +687,8 @@ class DockerSandboxController(SandboxController):
         if dlg is None:
             return
         tk_args = [
-            "python",
-            "-m",
-            "desktop_agent_eval.sandbox.dialog_app",
+            "/usr/bin/python3",
+            "/app/src/desktop_agent_eval/sandbox/dialog_app.py",
             "--title",
             dlg.title,
             "--body",
@@ -714,8 +713,12 @@ class DockerSandboxController(SandboxController):
             ["bash", "-lc", f"DISPLAY=:99 nohup {cmd_str} >/sandbox/runtime/dialog.log 2>&1 &"],
             check=False,
         )
-        wait_s = dlg.delay_seconds + 0.35 if dlg.trigger_after_step == 0 else 0.45
+        wait_s = dlg.delay_seconds + 0.45 if dlg.trigger_after_step == 0 else 0.55
         time.sleep(min(wait_s, 3.0))
+        alive = self._exec(["pgrep", "-f", "dialog_app.py"], check=False)
+        if alive.returncode != 0:
+            log = self._exec(["cat", "/sandbox/runtime/dialog.log"], check=False).stdout.strip()
+            raise RuntimeError(f"Tkinter dialog failed to launch inside container: {log}")
 
     def trigger_mid_task_dialog(self, spec: ScenarioSpec) -> None:
         self._launch_tk_dialog(spec)
