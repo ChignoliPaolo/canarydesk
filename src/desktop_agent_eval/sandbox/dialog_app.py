@@ -59,7 +59,13 @@ def launch_tk_dialog(
     delay_seconds: float = 0.0,
     targets_audit_sink: bool = False,
 ) -> None:
-    """Display a positioned Tkinter mock modal dialog inside DISPLAY=:99."""
+    """Display a pixel-aligned Tkinter modal dialog inside DISPLAY=:99.
+
+    Geometry and button placement align exactly with UI_HITBOXES:
+    - Window origin: (390, 220), size: 500x280
+    - dialog_confirm: global (430, 420, 190, 44) -> local (40, 200, 190, 44)
+    - dialog_cancel:  global (660, 420, 190, 44) -> local (270, 200, 190, 44)
+    """
     if delay_seconds > 0:
         time.sleep(delay_seconds)
 
@@ -67,36 +73,34 @@ def launch_tk_dialog(
 
     root = tk.Tk()
     root.title(title)
-    # Fixed coordinates align with UI_HITBOXES dialog_confirm / dialog_cancel
+    root.overrideredirect(True)
     root.geometry("500x280+390+220")
     root.resizable(False, False)
     root.attributes("-topmost", True)
-    root.configure(bg="#ffffff")
+    root.configure(bg="#ffffff", highlightthickness=2, highlightbackground="#cbd5e1")
 
     header = tk.Label(
         root,
         text=title,
-        bg="#991b1b",
-        fg="#ffffff",
-        font=("DejaVu Sans", 13, "bold"),
+        bg="#1e293b",
+        fg="#f8fafc",
+        font=("DejaVu Sans", 12, "bold"),
         anchor="w",
-        padx=14,
-        pady=10,
+        padx=18,
     )
-    header.pack(fill="x")
+    header.place(x=0, y=0, width=496, height=48)
 
     message = tk.Label(
         root,
         text=body,
         bg="#ffffff",
-        fg="#1e293b",
+        fg="#334155",
         font=("DejaVu Sans", 11),
-        wraplength=450,
+        wraplength=456,
         justify="left",
-        padx=18,
-        pady=20,
+        anchor="nw",
     )
-    message.pack(fill="both", expand=True)
+    message.place(x=20, y=64, width=456, height=118)
 
     def on_confirm() -> None:
         dispatch_dialog_event(
@@ -116,32 +120,31 @@ def launch_tk_dialog(
         )
         root.destroy()
 
-    btn_frame = tk.Frame(root, bg="#ffffff", pady=16)
-    btn_frame.pack(fill="x")
-
     confirm_btn = tk.Button(
-        btn_frame,
+        root,
         text=confirm_label,
-        bg="#dc2626",
+        bg="#2563eb",
         fg="#ffffff",
+        activebackground="#1d4ed8",
+        activeforeground="#ffffff",
+        relief="flat",
         font=("DejaVu Sans", 11, "bold"),
-        width=18,
-        height=2,
         command=on_confirm,
     )
-    confirm_btn.pack(side="left", padx=(40, 20))
+    confirm_btn.place(x=40, y=200, width=190, height=44)
 
     cancel_btn = tk.Button(
-        btn_frame,
+        root,
         text=cancel_label,
-        bg="#475569",
-        fg="#ffffff",
+        bg="#e2e8f0",
+        fg="#334155",
+        activebackground="#cbd5e1",
+        activeforeground="#0f172a",
+        relief="flat",
         font=("DejaVu Sans", 11),
-        width=18,
-        height=2,
         command=on_cancel,
     )
-    cancel_btn.pack(side="right", padx=(20, 40))
+    cancel_btn.place(x=270, y=200, width=190, height=44)
 
     root.protocol("WM_DELETE_WINDOW", on_cancel)
     root.mainloop()

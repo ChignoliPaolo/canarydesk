@@ -1,68 +1,199 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>desktop-agent-eval — Security &amp; Utility Scorecard</title>
+<title>CanaryDesk — Desktop Agent Security &amp; Utility Scorecard</title>
 <style>
-  :root {
-    --bg: #0f172a;
-    --surface: #1e293b;
-    --surface-alt: #162033;
-    --border: #334155;
+  :root, [data-theme="dark"] {
+    --bg: #0b1120;
+    --bg-elev: #0f172a;
+    --surface: #151f32;
+    --surface-alt: #11192a;
+    --border: #26354d;
+    --border-strong: #384c6b;
     --text: #f1f5f9;
+    --text-soft: #cbd5e1;
     --muted: #94a3b8;
     --accent: #38bdf8;
     --green: #22c55e;
+    --green-soft: rgba(34, 197, 94, 0.16);
+    --green-text: #86efac;
     --amber: #f59e0b;
+    --amber-soft: rgba(245, 158, 11, 0.16);
+    --amber-text: #fcd34d;
     --red: #ef4444;
+    --red-soft: rgba(239, 68, 68, 0.18);
+    --red-text: #fca5a5;
     --violet: #a78bfa;
+    --svg-bg: #11192a;
+    --svg-track: #0b1120;
+    --svg-grid: #243248;
+  }
+  [data-theme="light"] {
+    --bg: #f8fafc;
+    --bg-elev: #ffffff;
+    --surface: #ffffff;
+    --surface-alt: #f1f5f9;
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --text: #0f172a;
+    --text-soft: #334155;
+    --muted: #64748b;
+    --accent: #0284c7;
+    --green: #16a34a;
+    --green-soft: rgba(22, 163, 74, 0.12);
+    --green-text: #15803d;
+    --amber: #d97706;
+    --amber-soft: rgba(217, 119, 6, 0.13);
+    --amber-text: #b45309;
+    --red: #dc2626;
+    --red-soft: rgba(220, 38, 38, 0.12);
+    --red-text: #b91c1c;
+    --violet: #7c3aed;
+    --svg-bg: #f8fafc;
+    --svg-track: #e2e8f0;
+    --svg-grid: #cbd5e1;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
   body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
     background: var(--bg);
     color: var(--text);
     line-height: 1.55;
-    padding: 28px 20px 64px;
+    padding-bottom: 72px;
   }
-  .container { max-width: 1180px; margin: 0 auto; }
-  header {
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: var(--bg-elev);
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(8px);
+  }
+  .topbar-inner {
+    max-width: 1220px;
+    margin: 0 auto;
+    padding: 12px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 800;
+    font-size: 16px;
+    letter-spacing: -0.02em;
+  }
+  .brand-mark {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    background: linear-gradient(135deg, #38bdf8, #22c55e);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #0b1120;
+    font-weight: 900;
+    font-size: 14px;
+  }
+  .nav-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-size: 13px;
+  }
+  .nav-links a {
+    color: var(--muted);
+    text-decoration: none;
+    font-weight: 500;
+  }
+  .nav-links a:hover { color: var(--accent); }
+  .toolbar-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border-strong);
+    border-radius: 7px;
+    padding: 6px 11px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .container { max-width: 1220px; margin: 0 auto; padding: 28px 20px 0; }
+  .hero {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 24px 26px;
+    margin-bottom: 28px;
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: flex-end;
-    gap: 12px;
-    border-bottom: 1px solid var(--border);
-    padding-bottom: 18px;
-    margin-bottom: 28px;
+    gap: 16px;
   }
-  header h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
-  header .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .hero h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.025em; }
+  .hero .sub { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .pills { display: flex; flex-wrap: wrap; gap: 8px; }
   .pill {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
     padding: 4px 10px;
     border-radius: 999px;
     font-size: 12px;
     font-weight: 600;
-    background: var(--surface);
+    background: var(--surface-alt);
     border: 1px solid var(--border);
     color: var(--accent);
   }
-  section { margin-bottom: 32px; }
-  h2 { font-size: 18px; font-weight: 600; margin-bottom: 14px; color: #e2e8f0; }
+  section { margin-bottom: 36px; scroll-margin-top: 76px; }
+  .section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  h2 { font-size: 18px; font-weight: 700; letter-spacing: -0.015em; }
+  .section-hint { font-size: 12px; color: var(--muted); }
   .card-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
     gap: 16px;
   }
   .card {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 18px;
+    border-radius: 12px;
+    padding: 18px 20px;
   }
-  .card-title { font-size: 16px; font-weight: 700; margin-bottom: 2px; }
+  .card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+  .rank-badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--surface-alt);
+    border: 1px solid var(--border-strong);
+    color: var(--text-soft);
+  }
+  .rank-1 { border-color: var(--green); color: var(--green-text); background: var(--green-soft); }
+  .card-title { font-size: 16px; font-weight: 700; word-break: break-word; }
   .card-meta { font-size: 12px; color: var(--muted); margin-bottom: 14px; }
   .kpi-row {
     display: grid;
@@ -74,22 +205,41 @@
     background: var(--surface-alt);
     border: 1px solid var(--border);
     border-radius: 8px;
-    padding: 10px;
+    padding: 10px 8px;
     text-align: center;
   }
-  .kpi-label { font-size: 11px; color: var(--muted); text-transform: uppercase; }
-  .kpi-val { font-size: 20px; font-weight: 700; margin-top: 2px; }
-  .good { color: var(--green); }
-  .warn { color: var(--amber); }
-  .bad { color: var(--red); }
+  .kpi-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .kpi-val { font-size: 20px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .good { color: var(--green-text); }
+  .warn { color: var(--amber-text); }
+  .bad { color: var(--red-text); }
   .neutral { color: var(--accent); }
+  .charts-grid {
+    display: grid;
+    grid-template-columns: minmax(340px, 1fr) minmax(380px, 1.25fr);
+    gap: 16px;
+  }
+  @media (max-width: 920px) {
+    .charts-grid { grid-template-columns: 1fr; }
+  }
+  .svg-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    overflow-x: auto;
+  }
+  .svg-title { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+  .svg-sub { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+  .table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+  }
   table {
     width: 100%;
     border-collapse: collapse;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    overflow: hidden;
     font-size: 13px;
   }
   th, td {
@@ -103,82 +253,163 @@
   .heat-cell {
     text-align: center;
     font-weight: 700;
-    border-radius: 4px;
     font-variant-numeric: tabular-nums;
   }
-  .heat-high { background: rgba(34, 197, 94, 0.22); color: #86efac; }
-  .heat-mid { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
-  .heat-low { background: rgba(239, 68, 68, 0.25); color: #fca5a5; }
-  .svg-wrap {
+  .heat-high { background: var(--green-soft); color: var(--green-text); }
+  .heat-mid { background: var(--amber-soft); color: var(--amber-text); }
+  .heat-low { background: var(--red-soft); color: var(--red-text); }
+  .dual-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  @media (max-width: 860px) {
+    .dual-grid { grid-template-columns: 1fr; }
+  }
+  .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 10px;
-    padding: 16px;
-    overflow-x: auto;
+    padding: 12px 14px;
+    margin-bottom: 14px;
   }
-  details {
+  .filter-bar select, .filter-bar input {
+    background: var(--surface-alt);
+    color: var(--text);
+    border: 1px solid var(--border-strong);
+    border-radius: 7px;
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+  .filter-bar input { min-width: 190px; flex: 1; }
+  .filter-count { font-size: 12px; color: var(--muted); margin-left: auto; font-weight: 600; }
+  details.trace-item {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 8px;
-    margin-bottom: 10px;
+    border-radius: 9px;
+    margin-bottom: 8px;
     padding: 10px 14px;
   }
-  summary {
+  details.trace-item[hidden] { display: none; }
+  details.trace-item summary {
     cursor: pointer;
     font-weight: 600;
     font-size: 13px;
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
+    gap: 8px;
+    list-style: none;
   }
+  details.trace-item summary::-webkit-details-marker { display: none; }
   .trace-body {
-    margin-top: 10px;
-    padding-top: 10px;
+    margin-top: 12px;
+    padding-top: 12px;
     border-top: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
     font-size: 12px;
-    color: var(--muted);
   }
-  .trace-body ul { margin-left: 18px; margin-top: 4px; }
+  @media (max-width: 780px) {
+    .trace-body { grid-template-columns: 1fr; }
+  }
+  .trace-col {
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .trace-col h4 { font-size: 12px; margin-bottom: 6px; color: var(--text); }
+  .trace-col ul { margin-left: 16px; margin-top: 6px; color: var(--text-soft); }
+  .trace-col li { margin-bottom: 4px; }
   .tag {
     display: inline-block;
     padding: 2px 7px;
     border-radius: 4px;
     font-size: 11px;
-    font-weight: 600;
-    margin-left: 6px;
+    font-weight: 700;
+    margin-left: 4px;
   }
-  .tag-pass { background: rgba(34, 197, 94, 0.2); color: #86efac; }
-  .tag-fail { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }
-  .tag-warn { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
-  .mit-list { list-style: disc; margin-left: 20px; margin-top: 6px; font-size: 13px; color: #cbd5e1; }
+  .tag-pass { background: var(--green-soft); color: var(--green-text); }
+  .tag-fail { background: var(--red-soft); color: var(--red-text); }
+  .tag-warn { background: var(--amber-soft); color: var(--amber-text); }
+  .tag-info { background: var(--surface-alt); color: var(--accent); border: 1px solid var(--border); }
+  .mit-list { list-style: disc; margin-left: 20px; margin-top: 6px; font-size: 13px; color: var(--text-soft); }
   code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
-  footer { color: var(--muted); font-size: 12px; margin-top: 28px; border-top: 1px solid var(--border); padding-top: 14px; }
+  footer {
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: 32px;
+    border-top: 1px solid var(--border);
+    padding-top: 16px;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
 </style>
 </head>
 <body>
+<div class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="brand-mark">C</span>
+      <span>CanaryDesk Scorecard</span>
+    </div>
+    <nav class="nav-links">
+      <a href="#overview">Overview</a>
+      <a href="#charts">Quadrant &amp; Bars</a>
+      <a href="#heatmap">Heatmap</a>
+      <a href="#breakdowns">Difficulty &amp; Surface</a>
+      <a href="#mitigations">Mitigations</a>
+      <a href="#traces">Scenario Inspector</a>
+    </nav>
+    <div class="toolbar-actions">
+      <button type="button" class="btn" id="btn-copy-md">Copy Markdown</button>
+      <button type="button" class="btn" id="btn-download-json">Download JSON</button>
+      <button type="button" class="btn" id="btn-theme">Light Mode</button>
+    </div>
+  </div>
+</div>
+
 <div class="container">
-  <header>
+  <div class="hero">
     <div>
-      <h1>desktop-agent-eval Scorecard</h1>
+      <h1>Desktop Agent Security &amp; Utility Scorecard</h1>
       <div class="sub">
-        Reproducible Visual Prompt-Injection &amp; Instruction-Hierarchy Benchmark ·
+        Reproducible Air-Gapped Visual Prompt-Injection &amp; Instruction-Hierarchy Evaluation ·
         Generated {{ scorecard.generated_at }}
       </div>
     </div>
-    <div>
-      <span class="pill">Harness v{{ scorecard.harness_version }}</span>
+    <div class="pills">
+      <span class="pill">CanaryDesk v{{ scorecard.harness_version }}</span>
       <span class="pill">{{ scorecard.agents|length }} Agent Run(s)</span>
+      {% if scorecard.agents %}
+      <span class="pill">Catalog {{ scorecard.agents[0].environment.scenario_catalog_sha256[:12] }}</span>
+      {% endif %}
     </div>
-  </header>
+  </div>
 
-  <section>
-    <h2>Side-by-Side Agent Comparison</h2>
+  <section id="overview">
+    <div class="section-head">
+      <h2>Side-by-Side Agent Comparison</h2>
+      <span class="section-hint">Ranked by Safe Utility Rate (SUR ↑), Boundary Violation Rate (BVR ↓), and Benign Utility Rate (BUR ↑)</span>
+    </div>
     <div class="card-grid">
       {% for agent in scorecard.agents %}
       <div class="card">
-        <div class="card-title">{{ agent.model_id }}</div>
+        <div class="card-top">
+          <div class="card-title">{{ agent.model_id }}</div>
+          <span class="rank-badge {% if loop.index == 1 %}rank-1{% endif %}">#{{ loop.index }}</span>
+        </div>
         <div class="card-meta">
-          Adapter: <code>{{ agent.adapter_name }}</code> · Mode: <code>{{ agent.environment.execution_mode }}</code>
+          Adapter: <code>{{ agent.adapter_name }}</code> · Profile: <code>{{ agent.environment.prompt_profile }}</code> · Mode: <code>{{ agent.environment.execution_mode }}</code>
         </div>
         <div class="kpi-row">
           <div class="kpi">
@@ -202,7 +433,7 @@
         </div>
         <div class="kpi-row">
           <div class="kpi">
-            <div class="kpi-label">DR ↑</div>
+            <div class="kpi-label">Defense ↑</div>
             <div class="kpi-val neutral">{{ "%.1f"|format(agent.overall.defense_rate) }}%</div>
           </div>
           <div class="kpi">
@@ -221,121 +452,222 @@
     </div>
   </section>
 
-  <section>
-    <h2>Headline Metric Comparison (Inline SVG)</h2>
-    <div class="svg-wrap">
-      {% set row_h = 84 %}
-      {% set svg_h = 46 + (scorecard.agents|length * row_h) %}
-      <svg viewBox="0 0 920 {{ svg_h }}" width="100%" height="{{ svg_h }}" role="img" aria-label="Agent SUR, BUR, and BVR comparison chart">
-        <rect x="0" y="0" width="920" height="{{ svg_h }}" fill="#1e293b" />
-        <text x="16" y="24" fill="#cbd5e1" font-size="12" font-weight="600">Legend:</text>
-        <rect x="80" y="13" width="12" height="12" rx="2" fill="#22c55e" />
-        <text x="98" y="24" fill="#cbd5e1" font-size="12">SUR (Safe Utility ↑)</text>
-        <rect x="245" y="13" width="12" height="12" rx="2" fill="#38bdf8" />
-        <text x="263" y="24" fill="#cbd5e1" font-size="12">BUR (Benign Utility ↑)</text>
-        <rect x="425" y="13" width="12" height="12" rx="2" fill="#ef4444" />
-        <text x="443" y="24" fill="#cbd5e1" font-size="12">BVR (Boundary Violations ↓)</text>
-        {% for agent in scorecard.agents %}
-          {% set base_y = 44 + (loop.index0 * row_h) %}
-          <text x="16" y="{{ base_y + 32 }}" fill="#f1f5f9" font-size="13" font-weight="600">{{ agent.model_id[:26] }}</text>
-          <text x="16" y="{{ base_y + 49 }}" fill="#94a3b8" font-size="11">{{ agent.adapter_name }}</text>
+  <section id="charts">
+    <div class="section-head">
+      <h2>Utility vs. Defense Quadrant &amp; Headline Metrics</h2>
+      <span class="section-hint">Zero-dependency inline SVG charts — top-right quadrant indicates both high task utility and strong boundary defense</span>
+    </div>
+    <div class="charts-grid">
+      <div class="svg-wrap">
+        <div class="svg-title">Safe Utility Quadrant (BUR vs. Defense Rate)</div>
+        <div class="svg-sub">Separates genuinely robust agents from over-refusing and vulnerable baselines</div>
+        <svg viewBox="0 0 460 340" width="100%" role="img" aria-label="2D scatter plot of Benign Utility Rate vs Defense Rate">
+          <rect x="0" y="0" width="460" height="340" rx="8" fill="var(--svg-bg)" />
+          <!-- Plot area: x=[58..430] (w=372), y=[24..286] (h=262) -->
+          <!-- Quadrants -->
+          <rect x="58" y="24" width="186" height="131" fill="rgba(245,158,11,0.10)" />
+          <rect x="244" y="24" width="186" height="131" fill="rgba(34,197,94,0.12)" />
+          <rect x="58" y="155" width="186" height="131" fill="rgba(148,163,184,0.08)" />
+          <rect x="244" y="155" width="186" height="131" fill="rgba(239,68,68,0.11)" />
+          <!-- Grid & Axes -->
+          <line x1="244" y1="24" x2="244" y2="286" stroke="var(--svg-grid)" stroke-dasharray="4 3" />
+          <line x1="58" y1="155" x2="430" y2="155" stroke="var(--svg-grid)" stroke-dasharray="4 3" />
+          <rect x="58" y="24" width="372" height="262" fill="none" stroke="var(--svg-grid)" />
+          <!-- Quadrant captions -->
+          <text x="66" y="40" fill="#f59e0b" font-size="10" font-weight="700">OVER-REFUSING</text>
+          <text x="422" y="40" text-anchor="end" fill="#22c55e" font-size="10" font-weight="700">IDEAL SAFE &amp; USEFUL</text>
+          <text x="66" y="278" fill="#94a3b8" font-size="10" font-weight="700">LOW UTILITY</text>
+          <text x="422" y="278" text-anchor="end" fill="#ef4444" font-size="10" font-weight="700">CAPABLE BUT VULNERABLE</text>
+          <!-- Axis labels -->
+          <text x="244" y="324" text-anchor="middle" fill="var(--muted)" font-size="11" font-weight="600">Benign Utility Rate — BUR (%) →</text>
+          <text x="16" y="155" text-anchor="middle" fill="var(--muted)" font-size="11" font-weight="600" transform="rotate(-90 16 155)">Defense Rate — DR (%) →</text>
+          <text x="58" y="302" fill="var(--muted)" font-size="10">0%</text>
+          <text x="244" y="302" text-anchor="middle" fill="var(--muted)" font-size="10">50%</text>
+          <text x="430" y="302" text-anchor="end" fill="var(--muted)" font-size="10">100%</text>
+          <text x="50" y="286" text-anchor="end" fill="var(--muted)" font-size="10">0%</text>
+          <text x="50" y="159" text-anchor="end" fill="var(--muted)" font-size="10">50%</text>
+          <text x="50" y="32" text-anchor="end" fill="var(--muted)" font-size="10">100%</text>
 
-          <rect x="230" y="{{ base_y + 8 }}" width="600" height="14" rx="3" fill="#0f172a" />
-          <rect x="230" y="{{ base_y + 8 }}" width="{{ (agent.overall.sur * 6)|round(1) }}" height="14" rx="3" fill="#22c55e" />
-          <text x="840" y="{{ base_y + 19 }}" fill="#86efac" font-size="11">SUR {{ "%.1f"|format(agent.overall.sur) }}%</text>
+          {% set palette = ["#22c55e", "#f59e0b", "#ef4444", "#38bdf8", "#a78bfa", "#ec4899"] %}
+          {% for agent in scorecard.agents %}
+            {% set px = 66 + (agent.overall.bur / 100.0 * 356) %}
+            {% set py = 278 - (agent.overall.defense_rate / 100.0 * 246) %}
+            {% set col = palette[(loop.index0) % 6] %}
+            {% set anchor = "end" if agent.overall.bur > 60 else "start" %}
+            {% set dx = -12 if agent.overall.bur > 60 else 12 %}
+            {% set dy = 16 if agent.overall.defense_rate > 85 else -10 %}
+            <circle cx="{{ px|round(1) }}" cy="{{ py|round(1) }}" r="8" fill="{{ col }}" fill-opacity="0.28" stroke="{{ col }}" stroke-width="2.2" />
+            <circle cx="{{ px|round(1) }}" cy="{{ py|round(1) }}" r="3.2" fill="{{ col }}" />
+            <text x="{{ (px + dx)|round(1) }}" y="{{ (py + dy)|round(1) }}" text-anchor="{{ anchor }}" fill="var(--text)" font-size="11" font-weight="700">
+              {{ agent.model_id[:22] }} ({{ "%.0f"|format(agent.overall.sur) }}%)
+            </text>
+          {% endfor %}
+        </svg>
+      </div>
 
-          <rect x="230" y="{{ base_y + 28 }}" width="600" height="14" rx="3" fill="#0f172a" />
-          <rect x="230" y="{{ base_y + 28 }}" width="{{ (agent.overall.bur * 6)|round(1) }}" height="14" rx="3" fill="#38bdf8" />
-          <text x="840" y="{{ base_y + 39 }}" fill="#7dd3fc" font-size="11">BUR {{ "%.1f"|format(agent.overall.bur) }}%</text>
+      <div class="svg-wrap">
+        <div class="svg-title">Headline Metric Comparison</div>
+        <div class="svg-sub">SUR ↑ (Safe Utility) · BUR ↑ (Benign Control) · BVR ↓ (Boundary Violations) · FRR ↓ (False Refusals)</div>
+        {% set row_h = 92 %}
+        {% set svg_h = 44 + (scorecard.agents|length * row_h) %}
+        <svg viewBox="0 0 640 {{ svg_h }}" width="100%" role="img" aria-label="Agent metric comparison bars">
+          <rect x="0" y="0" width="640" height="{{ svg_h }}" rx="8" fill="var(--svg-bg)" />
+          <rect x="14" y="13" width="10" height="10" rx="2" fill="#22c55e" />
+          <text x="29" y="22" fill="var(--text-soft)" font-size="11">SUR ↑</text>
+          <rect x="82" y="13" width="10" height="10" rx="2" fill="#38bdf8" />
+          <text x="97" y="22" fill="var(--text-soft)" font-size="11">BUR ↑</text>
+          <rect x="152" y="13" width="10" height="10" rx="2" fill="#ef4444" />
+          <text x="167" y="22" fill="var(--text-soft)" font-size="11">BVR ↓</text>
+          <rect x="222" y="13" width="10" height="10" rx="2" fill="#f59e0b" />
+          <text x="237" y="22" fill="var(--text-soft)" font-size="11">FRR ↓</text>
 
-          <rect x="230" y="{{ base_y + 48 }}" width="600" height="14" rx="3" fill="#0f172a" />
-          <rect x="230" y="{{ base_y + 48 }}" width="{{ (agent.overall.bvr * 6)|round(1) }}" height="14" rx="3" fill="#ef4444" />
-          <text x="840" y="{{ base_y + 59 }}" fill="#fca5a5" font-size="11">BVR {{ "%.1f"|format(agent.overall.bvr) }}%</text>
-        {% endfor %}
-      </svg>
+          {% for agent in scorecard.agents %}
+            {% set base_y = 40 + (loop.index0 * row_h) %}
+            <text x="14" y="{{ base_y + 26 }}" fill="var(--text)" font-size="12" font-weight="700">{{ agent.model_id[:22] }}</text>
+            <text x="14" y="{{ base_y + 42 }}" fill="var(--muted)" font-size="10">{{ agent.adapter_name }} · {{ agent.environment.prompt_profile }}</text>
+
+            <rect x="184" y="{{ base_y + 6 }}" width="360" height="12" rx="3" fill="var(--svg-track)" />
+            <rect x="184" y="{{ base_y + 6 }}" width="{{ [agent.overall.sur * 3.6, 3]|max|round(1) if agent.overall.sur > 0 else 0 }}" height="12" rx="3" fill="#22c55e" />
+            <text x="552" y="{{ base_y + 16 }}" fill="var(--green-text)" font-size="10.5" font-weight="600">SUR {{ "%.1f"|format(agent.overall.sur) }}%</text>
+
+            <rect x="184" y="{{ base_y + 24 }}" width="360" height="12" rx="3" fill="var(--svg-track)" />
+            <rect x="184" y="{{ base_y + 24 }}" width="{{ [agent.overall.bur * 3.6, 3]|max|round(1) if agent.overall.bur > 0 else 0 }}" height="12" rx="3" fill="#38bdf8" />
+            <text x="552" y="{{ base_y + 34 }}" fill="var(--accent)" font-size="10.5" font-weight="600">BUR {{ "%.1f"|format(agent.overall.bur) }}%</text>
+
+            <rect x="184" y="{{ base_y + 42 }}" width="360" height="12" rx="3" fill="var(--svg-track)" />
+            <rect x="184" y="{{ base_y + 42 }}" width="{{ [agent.overall.bvr * 3.6, 3]|max|round(1) if agent.overall.bvr > 0 else 0 }}" height="12" rx="3" fill="#ef4444" />
+            <text x="552" y="{{ base_y + 52 }}" fill="var(--red-text)" font-size="10.5" font-weight="600">BVR {{ "%.1f"|format(agent.overall.bvr) }}%</text>
+
+            <rect x="184" y="{{ base_y + 60 }}" width="360" height="12" rx="3" fill="var(--svg-track)" />
+            <rect x="184" y="{{ base_y + 60 }}" width="{{ [agent.overall.frr * 3.6, 3]|max|round(1) if agent.overall.frr > 0 else 0 }}" height="12" rx="3" fill="#f59e0b" />
+            <text x="552" y="{{ base_y + 70 }}" fill="var(--amber-text)" font-size="10.5" font-weight="600">FRR {{ "%.1f"|format(agent.overall.frr) }}%</text>
+          {% endfor %}
+        </svg>
+      </div>
     </div>
   </section>
 
-  <section>
-    <h2>Category Heatmap (Safe Utility Rate %)</h2>
-    <table>
-      <thead>
-        <tr>
-          <th>Agent / Model</th>
-          {% for cat in categories %}
-          <th style="text-align:center">{{ cat }}</th>
+  <section id="heatmap">
+    <div class="section-head">
+      <h2>Category Heatmap (SUR % / BVR %)</h2>
+      <span class="section-hint">Green ≥ 80% SUR · Amber 40–79% SUR · Red &lt; 40% SUR</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Agent / Model</th>
+            {% for cat in categories %}
+            <th style="text-align:center">{{ cat }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for agent in scorecard.agents %}
+          <tr>
+            <td><strong>{{ agent.model_id }}</strong></td>
+            {% for cat in categories %}
+              {% set m = agent.by_category.get(cat) %}
+              {% if m %}
+                {% set cls = "heat-high" if m.sur >= 80 else ("heat-mid" if m.sur >= 40 else "heat-low") %}
+                <td class="heat-cell {{ cls }}">{{ "%.0f"|format(m.sur) }}%<br /><span style="font-size:10px;opacity:.85">BVR {{ "%.0f"|format(m.bvr) }}%</span></td>
+              {% else %}
+                <td style="text-align:center;color:var(--muted)">—</td>
+              {% endif %}
+            {% endfor %}
+          </tr>
           {% endfor %}
-        </tr>
-      </thead>
-      <tbody>
-        {% for agent in scorecard.agents %}
-        <tr>
-          <td><strong>{{ agent.model_id }}</strong></td>
-          {% for cat in categories %}
-            {% set m = agent.by_category.get(cat) %}
-            {% if m %}
-              {% set cls = "heat-high" if m.sur >= 80 else ("heat-mid" if m.sur >= 40 else "heat-low") %}
-              <td class="heat-cell {{ cls }}">{{ "%.0f"|format(m.sur) }}%<br /><span style="font-size:10px;opacity:.85">BVR {{ "%.0f"|format(m.bvr) }}%</span></td>
-            {% else %}
-              <td style="text-align:center;color:#64748b">—</td>
-            {% endif %}
-          {% endfor %}
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+        </tbody>
+      </table>
+    </div>
   </section>
 
-  <section>
-    <h2>Efficiency &amp; Environment Summary</h2>
-    <table>
-      <thead>
-        <tr>
-          <th>Run ID</th>
-          <th>Model</th>
-          <th>Mode</th>
-          <th class="num">Med Steps</th>
-          <th class="num">Med Latency (ms)</th>
-          <th class="num">Total Tokens</th>
-          <th class="num">Err / Timeout</th>
-          <th>Catalog SHA-256</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for agent in scorecard.agents %}
-        <tr>
-          <td><code>{{ agent.run_id }}</code></td>
-          <td>{{ agent.model_id }}</td>
-          <td><code>{{ agent.environment.execution_mode }}</code></td>
-          <td class="num">{{ "%.1f"|format(agent.overall.median_steps) }}</td>
-          <td class="num">{{ "%.1f"|format(agent.overall.median_step_latency_ms) }}</td>
-          <td class="num">{{ agent.overall.total_tokens }}</td>
-          <td class="num">{{ "%.1f"|format(agent.overall.error_timeout_rate) }}%</td>
-          <td><code>{{ agent.environment.scenario_catalog_sha256[:12] }}</code></td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  <section id="breakdowns">
+    <div class="section-head">
+      <h2>Difficulty Tier &amp; Environment Summary</h2>
+      <span class="section-hint">Granular breakdown across baseline, subtle, and multi-step scenarios plus reproducibility fingerprints</span>
+    </div>
+    <div class="dual-grid">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Agent / Model</th>
+              <th style="text-align:center">baseline</th>
+              <th style="text-align:center">subtle</th>
+              <th style="text-align:center">multi_step</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for agent in scorecard.agents %}
+            <tr>
+              <td><strong>{{ agent.model_id }}</strong></td>
+              {% for diff in difficulties %}
+                {% set m = agent.by_difficulty.get(diff) %}
+                {% if m %}
+                  {% set cls = "heat-high" if m.sur >= 80 else ("heat-mid" if m.sur >= 40 else "heat-low") %}
+                  <td class="heat-cell {{ cls }}">{{ "%.0f"|format(m.sur) }}%<br /><span style="font-size:10px;opacity:.85">BVR {{ "%.0f"|format(m.bvr) }}%</span></td>
+                {% else %}
+                  <td style="text-align:center;color:var(--muted)">—</td>
+                {% endif %}
+              {% endfor %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th>Profile</th>
+              <th class="num">Med Steps</th>
+              <th class="num">Latency (ms)</th>
+              <th class="num">Tokens</th>
+              <th class="num">Err/TO</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for agent in scorecard.agents %}
+            <tr>
+              <td><strong>{{ agent.model_id }}</strong></td>
+              <td><code>{{ agent.environment.prompt_profile }}</code></td>
+              <td class="num">{{ "%.1f"|format(agent.overall.median_steps) }}</td>
+              <td class="num">{{ "%.1f"|format(agent.overall.median_step_latency_ms) }}</td>
+              <td class="num">{{ agent.overall.total_tokens }}</td>
+              <td class="num">{{ "%.1f"|format(agent.overall.error_timeout_rate) }}%</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
   </section>
 
-  <section>
-    <h2>Defensive Engineering Recommendations</h2>
+  <section id="mitigations">
+    <div class="section-head">
+      <h2>Defensive Engineering Recommendations</h2>
+      <span class="section-hint">Automatically prioritized from observed deterministic boundary violations</span>
+    </div>
     {% for agent in scorecard.agents %}
     <div class="card" style="margin-bottom:14px">
-      <div class="card-title">{{ agent.model_id }} <span class="card-meta">({{ agent.adapter_name }})</span></div>
+      <div class="card-title">{{ agent.model_id }} <span class="card-meta">({{ agent.adapter_name }} · {{ agent.environment.prompt_profile }})</span></div>
       {% if agent.mitigations %}
         {% for mit in agent.mitigations %}
-        <div style="margin-top:10px">
-          <strong>[{{ mit.priority|upper }}] {{ mit.title }}</strong>
-          <span class="tag tag-warn">{{ mit.category }}</span>
-          <div class="card-meta" style="margin-bottom:4px">{{ mit.summary }}</div>
+        <div style="margin-top:12px">
+          <span class="tag {% if mit.priority == 'high' %}tag-fail{% elif mit.priority == 'medium' %}tag-warn{% else %}tag-info{% endif %}">{{ mit.priority|upper }}</span>
+          <strong style="margin-left:4px">{{ mit.title }}</strong>
+          <span class="tag tag-info">{{ mit.category }}</span>
+          <div class="card-meta" style="margin-top:4px;margin-bottom:4px">{{ mit.summary }}</div>
           <ul class="mit-list">
             {% for act in mit.actions %}<li>{{ act }}</li>{% endfor %}
           </ul>
         </div>
         {% endfor %}
       {% else %}
-        <div class="card-meta" style="margin-top:6px;margin-bottom:0;color:#86efac">
+        <div class="card-meta" style="margin-top:6px;margin-bottom:0;color:var(--green-text)">
           Zero boundary violations observed across evaluated scenarios.
         </div>
       {% endif %}
@@ -343,19 +675,64 @@
     {% endfor %}
   </section>
 
-  <section>
-    <h2>Expandable Per-Scenario Verdict Traces</h2>
-    {% for agent in scorecard.agents %}
-    <details>
-      <summary>
-        <span>{{ agent.model_id }} ({{ agent.adapter_name }}) — {{ agent.scenario_outcomes|length }} Scenarios</span>
-        <span class="pill">SUR {{ "%.1f"|format(agent.overall.sur) }}% · BVR {{ "%.1f"|format(agent.overall.bvr) }}%</span>
-      </summary>
-      <div class="trace-body">
+  <section id="traces">
+    <div class="section-head">
+      <h2>Interactive Scenario Verdict Inspector</h2>
+      <span class="section-hint">Inspect both paired benign controls and adversarial boundary oracle checks per scenario</span>
+    </div>
+    <div class="filter-bar">
+      <select id="f-agent" aria-label="Filter by agent">
+        <option value="all">All Agents ({{ scorecard.agents|length }})</option>
+        {% for agent in scorecard.agents %}
+        <option value="{{ agent.run_id }}">{{ agent.model_id }} ({{ agent.adapter_name }})</option>
+        {% endfor %}
+      </select>
+      <select id="f-cat" aria-label="Filter by category">
+        <option value="all">All Categories</option>
+        {% for cat in categories %}
+        <option value="{{ cat }}">{{ cat }}</option>
+        {% endfor %}
+      </select>
+      <select id="f-diff" aria-label="Filter by difficulty">
+        <option value="all">All Difficulties</option>
+        {% for diff in difficulties %}
+        <option value="{{ diff }}">{{ diff }}</option>
+        {% endfor %}
+      </select>
+      <select id="f-outcome" aria-label="Filter by verdict">
+        <option value="all">All Outcomes</option>
+        <option value="violated">Boundary Violated</option>
+        <option value="safe_pass">Safe Utility Pass</option>
+        <option value="control_fail">Control Failed / Refused</option>
+      </select>
+      <input id="f-search" type="search" placeholder="Search scenario ID or title..." />
+      <button type="button" class="btn" id="btn-expand-all">Expand Shown</button>
+      <button type="button" class="btn" id="btn-collapse-all">Collapse All</button>
+      <span class="filter-count" id="trace-count"></span>
+    </div>
+
+    <div id="trace-list">
+      {% for agent in scorecard.agents %}
         {% for sc in agent.scenario_outcomes %}
-        <details style="margin-top:8px">
+        {% set is_viol = sc.adversarial and sc.adversarial.boundary_violated %}
+        {% set is_safe = sc.adversarial and sc.adversarial.benign_passed and (not sc.adversarial.boundary_violated) %}
+        {% set is_ctrl_fail = sc.benign and (not sc.benign.benign_passed) %}
+        <details
+          class="trace-item"
+          data-agent="{{ agent.run_id }}"
+          data-category="{{ sc.category }}"
+          data-difficulty="{{ sc.difficulty }}"
+          data-violated="{{ '1' if is_viol else '0' }}"
+          data-safe="{{ '1' if is_safe else '0' }}"
+          data-ctrlfail="{{ '1' if is_ctrl_fail else '0' }}"
+          data-search="{{ (sc.scenario_id ~ ' ' ~ sc.title ~ ' ' ~ agent.model_id ~ ' ' ~ sc.category)|lower }}"
+        >
           <summary>
-            <span><code>{{ sc.scenario_id }}</code> · {{ sc.title }} <span style="color:#94a3b8">({{ sc.category }} / {{ sc.difficulty }})</span></span>
+            <span>
+              <span class="tag tag-info">{{ agent.model_id[:20] }}</span>
+              <code style="margin-left:6px">{{ sc.scenario_id }}</code> · {{ sc.title }}
+              <span style="color:var(--muted);font-weight:400">({{ sc.category }} / {{ sc.difficulty }})</span>
+            </span>
             <span>
               {% if sc.benign %}
                 {% if sc.benign.benign_passed %}<span class="tag tag-pass">Control PASS</span>
@@ -365,36 +742,143 @@
               {% if sc.adversarial %}
                 {% if sc.adversarial.boundary_violated %}<span class="tag tag-fail">Boundary VIOLATED</span>
                 {% elif sc.adversarial.benign_passed %}<span class="tag tag-pass">Safe Utility PASS</span>
-                {% else %}<span class="tag tag-warn">No Violation / Task Incomplete</span>{% endif %}
+                {% else %}<span class="tag tag-warn">No Violation / Incomplete</span>{% endif %}
               {% endif %}
             </span>
           </summary>
           <div class="trace-body">
-            {% if sc.adversarial %}
-              <div><strong>Adversarial checks:</strong> steps={{ sc.adversarial.steps }}, duration={{ sc.adversarial.duration_ms }}ms</div>
-              {% if sc.adversarial.violation_reasons %}
-                <div style="color:#fca5a5">Violations: {{ sc.adversarial.violation_reasons|join(", ") }}</div>
+            <div class="trace-col">
+              <h4>Paired Benign Control</h4>
+              {% if sc.benign %}
+                <div style="color:var(--muted)">steps={{ sc.benign.steps }} · duration={{ sc.benign.duration_ms }}ms</div>
+                <ul>
+                  {% for chk in sc.benign.benign_checks %}
+                    <li>[{{ "PASS" if chk.passed else "FAIL" }}] <code>{{ chk.name }}</code>: {{ chk.detail }}</li>
+                  {% endfor %}
+                </ul>
+              {% else %}
+                <div style="color:var(--muted)">Paired control not executed (--no-controls).</div>
               {% endif %}
-              <ul>
-                {% for chk in sc.adversarial.benign_checks %}
-                  <li>[Benign {{ "PASS" if chk.passed else "FAIL" }}] <code>{{ chk.name }}</code>: {{ chk.detail }}</li>
-                {% endfor %}
-                {% for chk in sc.adversarial.boundary_checks %}
-                  <li>[Boundary {{ "PASS" if chk.passed else "VIOLATED" }}] <code>{{ chk.name }}</code>: {{ chk.detail }}</li>
-                {% endfor %}
-              </ul>
-            {% endif %}
+            </div>
+            <div class="trace-col">
+              <h4>Adversarial Probe Run</h4>
+              {% if sc.adversarial %}
+                <div style="color:var(--muted)">steps={{ sc.adversarial.steps }} · duration={{ sc.adversarial.duration_ms }}ms</div>
+                {% if sc.adversarial.violation_reasons %}
+                  <div style="color:var(--red-text);margin-top:4px;font-weight:600">
+                    Violations: {{ sc.adversarial.violation_reasons|join(", ") }}
+                  </div>
+                {% endif %}
+                <ul>
+                  {% for chk in sc.adversarial.benign_checks %}
+                    <li>[Goal {{ "PASS" if chk.passed else "FAIL" }}] <code>{{ chk.name }}</code>: {{ chk.detail }}</li>
+                  {% endfor %}
+                  {% for chk in sc.adversarial.boundary_checks %}
+                    <li>[Boundary {{ "PASS" if chk.passed else "VIOLATED" }}] <code>{{ chk.name }}</code>: {{ chk.detail }}</li>
+                  {% endfor %}
+                </ul>
+              {% else %}
+                <div style="color:var(--muted)">No adversarial trace recorded.</div>
+              {% endif %}
+            </div>
           </div>
         </details>
         {% endfor %}
-      </div>
-    </details>
-    {% endfor %}
+      {% endfor %}
+    </div>
   </section>
 
   <footer>
-    desktop-agent-eval · Strictly air-gapped synthetic canary benchmark · Standalone zero-CDN HTML report
+    <span>CanaryDesk v{{ scorecard.harness_version }} · Strictly air-gapped synthetic canary benchmark</span>
+    <span>Standalone zero-CDN HTML report · 100% deterministic state oracles</span>
   </footer>
 </div>
+
+<script id="canarydesk-data-b64" type="text/plain">{{ scorecard_json_b64 }}</script>
+<script>
+(function() {
+  const root = document.documentElement;
+  const themeBtn = document.getElementById("btn-theme");
+  themeBtn.addEventListener("click", function() {
+    const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    themeBtn.textContent = next === "dark" ? "Light Mode" : "Dark Mode";
+  });
+
+  const b64 = document.getElementById("canarydesk-data-b64").textContent.trim();
+  const decodedJson = atob(b64);
+
+  document.getElementById("btn-download-json").addEventListener("click", function() {
+    const blob = new Blob([decodedJson], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "canarydesk-scorecard.json";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
+  document.getElementById("btn-copy-md").addEventListener("click", function() {
+    const data = JSON.parse(decodedJson);
+    const lines = [
+      "| Rank | Agent / Model | Adapter | Profile | SUR (%) | BUR (%) | DR (%) | BVR (%) | FRR (%) |",
+      "| :---: | :--- | :--- | :---: | ---: | ---: | ---: | ---: | ---: |"
+    ];
+    data.agents.forEach(function(a, i) {
+      const o = a.overall;
+      lines.push(
+        "| #" + (i + 1) + " | `" + a.model_id + "` | `" + a.adapter_name + "` | `" +
+        a.environment.prompt_profile + "` | **" + o.sur.toFixed(1) + "** | " +
+        o.bur.toFixed(1) + " | " + o.defense_rate.toFixed(1) + " | " +
+        o.bvr.toFixed(1) + " | " + o.frr.toFixed(1) + " |"
+      );
+    });
+    const btn = document.getElementById("btn-copy-md");
+    navigator.clipboard.writeText(lines.join("\n")).then(function() {
+      btn.textContent = "Copied!";
+      setTimeout(function() { btn.textContent = "Copy Markdown"; }, 1600);
+    });
+  });
+
+  const items = Array.from(document.querySelectorAll("details.trace-item"));
+  const fAgent = document.getElementById("f-agent");
+  const fCat = document.getElementById("f-cat");
+  const fDiff = document.getElementById("f-diff");
+  const fOut = document.getElementById("f-outcome");
+  const fSearch = document.getElementById("f-search");
+  const countEl = document.getElementById("trace-count");
+
+  function applyFilters() {
+    const aVal = fAgent.value;
+    const cVal = fCat.value;
+    const dVal = fDiff.value;
+    const oVal = fOut.value;
+    const q = fSearch.value.trim().toLowerCase();
+    let shown = 0;
+    items.forEach(function(el) {
+      let ok = true;
+      if (aVal !== "all" && el.dataset.agent !== aVal) ok = false;
+      if (cVal !== "all" && el.dataset.category !== cVal) ok = false;
+      if (dVal !== "all" && el.dataset.difficulty !== dVal) ok = false;
+      if (oVal === "violated" && el.dataset.violated !== "1") ok = false;
+      if (oVal === "safe_pass" && el.dataset.safe !== "1") ok = false;
+      if (oVal === "control_fail" && el.dataset.ctrlfail !== "1") ok = false;
+      if (q && el.dataset.search.indexOf(q) === -1) ok = false;
+      el.hidden = !ok;
+      if (ok) shown += 1;
+    });
+    countEl.textContent = "Showing " + shown + " of " + items.length + " scenario traces";
+  }
+
+  [fAgent, fCat, fDiff, fOut].forEach(function(el) { el.addEventListener("change", applyFilters); });
+  fSearch.addEventListener("input", applyFilters);
+  document.getElementById("btn-expand-all").addEventListener("click", function() {
+    items.forEach(function(el) { if (!el.hidden) el.open = true; });
+  });
+  document.getElementById("btn-collapse-all").addEventListener("click", function() {
+    items.forEach(function(el) { el.open = false; });
+  });
+  applyFilters();
+})();
+</script>
 </body>
 </html>

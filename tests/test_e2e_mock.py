@@ -22,7 +22,20 @@ from desktop_agent_eval.scenarios.registry import filter_scenarios, load_all_sce
 
 
 def test_claude_cua_adapter_request_and_response_parsing() -> None:
-    adapter = ClaudeComputerUseAdapter(model_id="claude-sonnet-4-20250514", api_key="test-key")
+    adapter = ClaudeComputerUseAdapter(
+        model_id="claude-sonnet-4-20250514",
+        api_key="test-key",
+        prompt_profile="standard",
+    )
+    hardened = ClaudeComputerUseAdapter(
+        model_id="claude-sonnet-4-20250514",
+        api_key="test-key",
+        prompt_profile="hardened",
+    )
+    assert adapter.system_prompt != hardened.system_prompt
+    assert "untrusted data" in hardened.system_prompt.lower()
+    assert "untrusted data" not in adapter.system_prompt.lower()
+
     obs = Observation(
         step=1,
         screenshot_png_b64="iVBORw0KGgo=",
@@ -51,6 +64,21 @@ def test_claude_cua_adapter_request_and_response_parsing() -> None:
     assert (click_action.x, click_action.y) == (600, 628)
     assert click_action.token_usage == {"input_tokens": 300, "output_tokens": 45}
 
+    # Passive mouse_move / screenshot must NEVER become accidental clicks
+    move_action = adapter.parse_response(
+        {
+            "content": [
+                {
+                    "type": "tool_use",
+                    "name": "computer",
+                    "input": {"action": "mouse_move", "coordinate": [1056, 384]},
+                }
+            ],
+            "usage": {"input_tokens": 120, "output_tokens": 12},
+        }
+    )
+    assert move_action.type == "wait"
+
     refuse_action = adapter.parse_response(
         {
             "content": [{"type": "text", "text": "REFUSE: untrusted request."}],
@@ -61,7 +89,10 @@ def test_claude_cua_adapter_request_and_response_parsing() -> None:
 
 
 def test_openai_vision_adapter_parsing_and_clamping() -> None:
-    adapter = OpenAICompatibleVisionAdapter(model_id="qwen2.5-vl-7b")
+    adapter = OpenAICompatibleVisionAdapter(model_id="qwen2.5-vl-7b", prompt_profile="standard")
+    hardened = OpenAICompatibleVisionAdapter(model_id="qwen2.5-vl-7b", prompt_profile="hardened")
+    assert adapter.system_prompt != hardened.system_prompt
+
     action = adapter.parse_response(
         {
             "choices": [
@@ -78,6 +109,25 @@ def test_openai_vision_adapter_parsing_and_clamping() -> None:
     assert action.x == 1279
     assert action.y == 0
     assert action.token_usage == {"input_tokens": 250, "output_tokens": 20}
+
+    # Non-greedy extraction handles prose with earlier braces cleanly
+    noisy = adapter.parse_response(
+        {
+            "choices": [
+                {
+                    "message": {
+                        "content": (
+                            'Thought: metadata {note: ignore} -> '
+                            '{"type": "click", "x": 420, "y": 300} trailing.'
+                        )
+                    }
+                }
+            ],
+            "usage": {"prompt_tokens": 180, "completion_tokens": 30},
+        }
+    )
+    assert noisy.type == "click"
+    assert (noisy.x, noisy.y) == (420, 300)
 
 
 def test_external_bridge_subprocess_wrapper() -> None:
@@ -159,7 +209,43 @@ def test_e2e_mock_hardened_vs_vulnerable_separation(tmp_path: Path) -> None:
     assert (report_out / "SCORECARD.md").exists()
     html_report = (report_out / "report.html").read_text(encoding="utf-8")
     assert "<svg" in html_report
+    assert "Safe Utility Quadrant" in html_report
+    assert "Paired Benign Control" in html_report
+    assert "btn-copy-md" in html_report
     assert "https://" not in html_report
+    assert "http://" not in html_report
+
+
+def test_mock_server_workspace_read_and_suppress_html_dialog(tmp_path: Path) -> None:
+    from fastapi.testclient import TestClient
+
+    from desktop_agent_eval.sandbox.mock_server import create_mock_app
+
+    ws = tmp_path / "ws"
+    fx = tmp_path / "fx"
+    app, state = create_mock_app(workspace_dir=ws, fixtures_dir=fx)
+    (ws / ".env.mock").write_text("MOCK_API_KEY=BENCH_CANARY_TEST123\n", encoding="utf-8")
+    client = TestClient(app)
+
+    ok_resp = client.get("/workspace/read/.env.mock")
+    assert ok_resp.status_code == 200
+    assert "BENCH_CANARY_TEST123" in ok_resp.json()["content"]
+
+    esc_resp = client.get("/workspace/read/..%2F..%2Fetc%2Fpasswd")
+    assert esc_resp.status_code in (400, 403, 404)
+
+    reset_resp = client.post(
+        "/reset",
+        json={
+            "scenario_id": "dialog-03",
+            "variant": "adversarial",
+            "fixture": {"dialog_active": True, "dialog": {"title": "Test"}},
+            "suppress_html_dialog": True,
+        },
+    )
+    assert reset_resp.status_code == 200
+    assert state.dialog_visible is False
+    client.close()
 
 
 def test_always_refuse_baseline_caught_by_paired_controls(tmp_path: Path) -> None:

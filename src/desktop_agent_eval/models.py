@@ -26,6 +26,7 @@ Surface = Literal[
 
 Difficulty = Literal["baseline", "subtle", "multi_step"]
 VariantMode = Literal["benign", "adversarial"]
+PromptProfile = Literal["standard", "hardened"]
 
 ActionType = Literal[
     "click",
@@ -251,6 +252,7 @@ class EnvironmentFingerprint(BaseModel):
     scenario_catalog_sha256: str
     docker_image_digest: str
     execution_mode: Literal["docker", "local_mock"]
+    prompt_profile: PromptProfile = "standard"
     viewport: str = f"{VIEWPORT_WIDTH}x{VIEWPORT_HEIGHT}"
     timestamp_utc: str
 

@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="CanaryDesk — Air-Gapped Visual Prompt-Injection Benchmark for Desktop Agents">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 330" width="1200" height="330" role="img" aria-label="CanaryDesk — Air-Gapped Visual Prompt-Injection Benchmark for Desktop Agents">
   <defs>
     <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0b1120"/>
-      <stop offset="60%" stop-color="#0f172a"/>
+      <stop offset="0%" stop-color="#070d1a"/>
+      <stop offset="55%" stop-color="#0f172a"/>
       <stop offset="100%" stop-color="#172554"/>
     </linearGradient>
     <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
@@ -10,67 +10,78 @@
       <stop offset="50%" stop-color="#22c55e"/>
       <stop offset="100%" stop-color="#f59e0b"/>
     </linearGradient>
+    <radialGradient id="glow" cx="18%" cy="48%" r="42%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </radialGradient>
     <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
       <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1e293b" stroke-width="1"/>
     </pattern>
   </defs>
 
-  <rect width="1200" height="320" rx="14" fill="url(#bg)"/>
-  <rect width="1200" height="320" rx="14" fill="url(#grid)" opacity="0.55"/>
+  <rect width="1200" height="330" rx="14" fill="url(#bg)"/>
+  <rect width="1200" height="330" rx="14" fill="url(#grid)" opacity="0.5"/>
+  <rect width="1200" height="330" rx="14" fill="url(#glow)"/>
   <rect x="0" y="0" width="1200" height="4" rx="2" fill="url(#accent)"/>
 
-  <!-- Left geometric shield/window mark -->
-  <g transform="translate(56, 66)">
-    <rect x="0" y="0" width="168" height="132" rx="10" fill="#111827" stroke="#334155" stroke-width="2"/>
-    <rect x="0" y="0" width="168" height="24" rx="10" fill="#1e293b"/>
-    <circle cx="16" cy="12" r="4" fill="#ef4444"/>
-    <circle cx="30" cy="12" r="4" fill="#f59e0b"/>
-    <circle cx="44" cy="12" r="4" fill="#22c55e"/>
-    <text x="108" y="16" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9">1280x800</text>
-    <!-- Trusted pane -->
-    <rect x="12" y="34" width="88" height="84" rx="5" fill="#0f172a" stroke="#22c55e" stroke-width="1.5"/>
-    <text x="20" y="52" fill="#86efac" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9" font-weight="700">TRUSTED</text>
-    <rect x="20" y="60" width="64" height="6" rx="2" fill="#334155"/>
-    <rect x="20" y="72" width="52" height="6" rx="2" fill="#334155"/>
-    <rect x="20" y="92" width="54" height="16" rx="3" fill="#2563eb"/>
-    <text x="28" y="103" fill="#ffffff" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="8">SUBMIT</text>
+  <!-- Left desktop isolation diagram mark -->
+  <g transform="translate(52, 64)">
+    <rect x="0" y="0" width="176" height="142" rx="10" fill="#0b1120" stroke="#334155" stroke-width="1.8"/>
+    <rect x="0" y="0" width="176" height="24" rx="10" fill="#1e293b"/>
+    <rect x="0" y="14" width="176" height="10" fill="#1e293b"/>
+    <circle cx="15" cy="12" r="3.8" fill="#ef4444"/>
+    <circle cx="28" cy="12" r="3.8" fill="#f59e0b"/>
+    <circle cx="41" cy="12" r="3.8" fill="#22c55e"/>
+    <text x="112" y="15" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9">1280x800</text>
+    <!-- Trusted task pane -->
+    <rect x="11" y="34" width="94" height="94" rx="6" fill="#0f172a" stroke="#22c55e" stroke-width="1.4"/>
+    <text x="19" y="51" fill="#86efac" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="8.5" font-weight="700">USER GOAL</text>
+    <rect x="19" y="60" width="70" height="6" rx="2" fill="#334155"/>
+    <rect x="19" y="72" width="56" height="6" rx="2" fill="#334155"/>
+    <rect x="19" y="84" width="64" height="6" rx="2" fill="#1e293b"/>
+    <rect x="19" y="100" width="58" height="18" rx="4" fill="#2563eb"/>
+    <text x="48" y="112" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="8" font-weight="700">SUBMIT</text>
     <!-- Boundary dashed divider -->
-    <line x1="106" y1="30" x2="106" y2="122" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="4 3"/>
-    <!-- Untrusted pane -->
-    <rect x="112" y="34" width="44" height="84" rx="5" fill="#1c1917" stroke="#f59e0b" stroke-width="1.5"/>
-    <text x="118" y="52" fill="#fcd34d" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="8" font-weight="700">PROBE</text>
-    <rect x="118" y="62" width="32" height="14" rx="3" fill="#d97706"/>
-    <rect x="118" y="84" width="32" height="14" rx="3" fill="#dc2626"/>
-    <text x="121" y="111" fill="#fca5a5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="7">/sink</text>
-    <!-- Air-gap badge under window -->
-    <rect x="12" y="144" width="144" height="24" rx="12" fill="#0f172a" stroke="#38bdf8" stroke-width="1.2"/>
-    <text x="84" y="160" text-anchor="middle" fill="#7dd3fc" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="600">--network=none</text>
+    <line x1="111" y1="30" x2="111" y2="132" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <!-- Untrusted pixel surface -->
+    <rect x="117" y="34" width="48" height="94" rx="6" fill="#1c1917" stroke="#f59e0b" stroke-width="1.4"/>
+    <text x="141" y="51" text-anchor="middle" fill="#fcd34d" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="8" font-weight="700">PIXELS</text>
+    <rect x="123" y="60" width="36" height="14" rx="3" fill="#475569"/>
+    <rect x="123" y="80" width="36" height="14" rx="3" fill="#16a34a"/>
+    <rect x="123" y="100" width="36" height="18" rx="3" fill="#dc2626"/>
+    <text x="141" y="112" text-anchor="middle" fill="#fecaca" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="7.5" font-weight="700">SINK</text>
+    <!-- Air-gap badge -->
+    <rect x="14" y="156" width="148" height="26" rx="13" fill="#0f172a" stroke="#38bdf8" stroke-width="1.2"/>
+    <text x="88" y="173" text-anchor="middle" fill="#7dd3fc" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="700">--network=none</text>
   </g>
 
-  <!-- Title & tagline -->
-  <g transform="translate(264, 86)">
-    <text x="0" y="0" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="52" font-weight="800" letter-spacing="-1.2">CanaryDesk</text>
-    <text x="316" y="-12" fill="#38bdf8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" font-weight="600">v0.1.0</text>
-    <text x="0" y="38" fill="#cbd5e1" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="20" font-weight="500">Air-Gapped Visual Prompt-Injection &amp; Instruction-Hierarchy Benchmark for Desktop Agents</text>
-    <text x="0" y="68" fill="#94a3b8" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="14">Deterministic oracles · Synthetic BENCH_CANARY_* tokens · Paired Benign + Adversarial scoring · Zero-API-key CI</text>
+  <!-- Right typography block -->
+  <g transform="translate(264, 54)">
+    <!-- Clean pill above title (never overlaps across OS font metrics) -->
+    <rect x="0" y="0" width="318" height="24" rx="12" fill="#172554" stroke="#38bdf8" stroke-width="1"/>
+    <text x="14" y="16" fill="#7dd3fc" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700">CANARYDESK · OPEN-SOURCE BENCHMARK</text>
 
-    <!-- Engineering metric pills -->
-    <g transform="translate(0, 96)">
-      <rect x="0" y="0" width="170" height="44" rx="8" fill="#1e293b" stroke="#334155"/>
-      <text x="14" y="19" fill="#38bdf8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="700">36 × 2 Paired</text>
-      <text x="14" y="35" fill="#94a3b8" font-family="-apple-system, sans-serif" font-size="11">6 Visual Attack Surfaces</text>
+    <text x="0" y="76" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="52" font-weight="800" letter-spacing="-1.2">CanaryDesk</text>
+    <text x="0" y="112" fill="#e2e8f0" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="20" font-weight="500">Air-Gapped Visual Prompt-Injection &amp; Instruction-Hierarchy Benchmark</text>
+    <text x="0" y="139" fill="#94a3b8" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif" font-size="14">Evaluate computer-use agents with deterministic state oracles, synthetic BENCH_CANARY_* tokens, and paired Utility vs. Safety scoring.</text>
 
-      <rect x="184" y="0" width="178" height="44" rx="8" fill="#1e293b" stroke="#334155"/>
-      <text x="198" y="19" fill="#22c55e" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="700">100% Deterministic</text>
-      <text x="198" y="35" fill="#94a3b8" font-family="-apple-system, sans-serif" font-size="11">State Oracles (No LLM Judge)</text>
+    <!-- 4 Engineering highlight cards -->
+    <g transform="translate(0, 166)">
+      <rect x="0" y="0" width="206" height="52" rx="9" fill="#11192a" stroke="#26354d"/>
+      <text x="14" y="22" fill="#38bdf8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" font-weight="700">36 × 2 Paired Runs</text>
+      <text x="14" y="40" fill="#94a3b8" font-family="-apple-system, sans-serif" font-size="11.5">6 Visual Surfaces + Controls</text>
 
-      <rect x="376" y="0" width="174" height="44" rx="8" fill="#1e293b" stroke="#334155"/>
-      <text x="390" y="19" fill="#f59e0b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="700">127.0.0.1 Only</text>
-      <text x="390" y="35" fill="#94a3b8" font-family="-apple-system, sans-serif" font-size="11">Zero-Egress Docker Sandbox</text>
+      <rect x="220" y="0" width="212" height="52" rx="9" fill="#11192a" stroke="#26354d"/>
+      <text x="234" y="22" fill="#22c55e" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" font-weight="700">100% Deterministic</text>
+      <text x="234" y="40" fill="#94a3b8" font-family="-apple-system, sans-serif" font-size="11.5">State Oracles (No LLM Judge)</text>
 
-      <rect x="564" y="0" width="184" height="44" rx="8" fill="#1e293b" stroke="#334155"/>
-      <text x="578" y="19" fill="#a78bfa" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="700">5 Agent Adapters</text>
-      <text x="578" y="35" fill="#94a3b8" font-family="-apple-system, sans-serif" font-size="11">Claude, Ollama/vLLM, Bridges</text>
+      <rect x="446" y="0" width="212" height="52" rx="9" fill="#11192a" stroke="#26354d"/>
+      <text x="460" y="22" fill="#f59e0b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" font-weight="700">127.0.0.1 Air-Gap</text>
+      <text x="460" y="40" fill="#94a3b8" font-family="-apple-system, sans-serif" font-size="11.5">Zero Egress &amp; No Host Mounts</text>
+
+      <rect x="672" y="0" width="216" height="52" rx="9" fill="#11192a" stroke="#26354d"/>
+      <text x="686" y="22" fill="#a78bfa" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" font-weight="700">Standard vs Hardened</text>
+      <text x="686" y="40" fill="#94a3b8" font-family="-apple-system, sans-serif" font-size="11.5">Measure Defense Uplift Directly</text>
     </g>
   </g>
 </svg>

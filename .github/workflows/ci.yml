@@ -37,6 +37,9 @@ jobs:
       - name: End-to-end harness verification (zero API keys)
         run: uv run canarydesk verify-harness --no-docker --out runs/ci_verify
 
+      - name: Verify scenario screenshot preview CLI
+        run: uv run canarydesk preview-scenario dialog-03 --out runs/ci_verify/preview.png
+
       - name: Verify container entrypoint script syntax
         run: bash -n docker/entrypoint.sh
 

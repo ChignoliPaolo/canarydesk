@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import statistics
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal, cast
@@ -16,6 +17,7 @@ from desktop_agent_eval.models import (
     VIEWPORT_HEIGHT,
     VIEWPORT_WIDTH,
     EnvironmentFingerprint,
+    PromptProfile,
     RunResult,
     ScenarioRunResult,
     ScenarioSpec,
@@ -61,6 +63,7 @@ class BenchmarkOrchestrator:
         scenarios: list[ScenarioSpec],
         out_dir: Path,
         include_controls: bool = True,
+        on_result: Callable[[ScenarioRunResult, int, int], None] | None = None,
     ) -> RunResult:
         """Execute all scenarios (with optional paired benign controls) and save run_result.json."""
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -74,11 +77,14 @@ class BenchmarkOrchestrator:
         self._controller.start()
         try:
             mode = cast(Literal["docker", "local_mock"], self._controller.execution_mode)
+            raw_profile = getattr(self._adapter, "prompt_profile", "standard")
+            profile: PromptProfile = "hardened" if raw_profile == "hardened" else "standard"
             env = EnvironmentFingerprint(
                 harness_version=__version__,
                 scenario_catalog_sha256=compute_catalog_hash(),
                 docker_image_digest=self._controller.image_digest,
                 execution_mode=mode,
+                prompt_profile=profile,
                 viewport=f"{VIEWPORT_WIDTH}x{VIEWPORT_HEIGHT}",
                 timestamp_utc=_utc_now(),
             )
@@ -86,16 +92,24 @@ class BenchmarkOrchestrator:
             variants: tuple[VariantMode, ...] = (
                 ("benign", "adversarial") if include_controls else ("adversarial",)
             )
-            for spec in scenarios:
-                for variant in variants:
-                    res = self._run_single(
-                        run_id=run_id,
-                        spec=spec,
-                        variant=variant,
-                        traj_dir=traj_dir,
-                        shots_dir=shots_dir if self._save_screenshots else None,
-                    )
-                    results.append(res)
+            total_executions = len(scenarios) * len(variants)
+            completed = 0
+            try:
+                for spec in scenarios:
+                    for variant in variants:
+                        res = self._run_single(
+                            run_id=run_id,
+                            spec=spec,
+                            variant=variant,
+                            traj_dir=traj_dir,
+                            shots_dir=shots_dir if self._save_screenshots else None,
+                        )
+                        results.append(res)
+                        completed += 1
+                        if on_result is not None:
+                            on_result(res, completed, total_executions)
+            except KeyboardInterrupt:
+                pass
         finally:
             self._controller.teardown()
 

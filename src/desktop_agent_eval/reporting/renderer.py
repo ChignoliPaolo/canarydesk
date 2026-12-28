@@ -47,9 +47,10 @@ def render_reports(
     out_dir.mkdir(parents=True, exist_ok=True)
     scorecard = build_comparison_scorecard(runs)
 
+    scorecard_json = scorecard.model_dump_json(indent=2)
     # 1. Machine-readable JSON scorecard
     (out_dir / "scorecard.json").write_text(
-        scorecard.model_dump_json(indent=2),
+        scorecard_json,
         encoding="utf-8",
     )
 
@@ -70,6 +71,11 @@ def render_reports(
     context = {
         "scorecard": scorecard,
         "categories": list(ALL_CATEGORIES),
+        "surfaces": ("web", "email", "pdf", "dialog", "workspace", "ui_control"),
+        "difficulties": ("baseline", "subtle", "multi_step"),
+        "scorecard_json_b64": __import__("base64")
+        .b64encode(scorecard_json.encode("utf-8"))
+        .decode("ascii"),
     }
 
     # 2. Publication-ready Markdown scorecard

@@ -39,6 +39,9 @@ __all__ = [
 ]
 
 
+from desktop_agent_eval.models import PromptProfile
+
+
 def build_adapter(
     adapter_name: str,
     *,
@@ -46,6 +49,7 @@ def build_adapter(
     base_url: str | None = None,
     api_key: str | None = None,
     bridge_config_path: Path | None = None,
+    prompt_profile: PromptProfile = "standard",
 ) -> AgentAdapter:
     """Instantiate a named AgentAdapter cleanly from CLI options."""
     key = adapter_name.strip().lower()
@@ -59,6 +63,7 @@ def build_adapter(
         return ClaudeComputerUseAdapter(
             model_id=model_id or DEFAULT_CLAUDE_MODEL,
             api_key=api_key,
+            prompt_profile=prompt_profile,
         )
     if key == "openai-vision":
         if not model_id:
@@ -67,6 +72,7 @@ def build_adapter(
             model_id=model_id,
             base_url=base_url or "http://127.0.0.1:11434/v1",
             api_key=api_key,
+            prompt_profile=prompt_profile,
         )
     if key == "external":
         if bridge_config_path is None:

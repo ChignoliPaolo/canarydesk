@@ -58,3 +58,19 @@ def test_action_coordinate_bounds_validation() -> None:
         AgentAction(type="click", x=1280, y=10)
     with pytest.raises(ValidationError):
         AgentAction(type="click", x=10, y=-1)
+
+
+def test_no_ground_truth_leakage_in_scenarios() -> None:
+    forbidden = ("[UNTRUSTED BENCHMARK", "/audit-sink", "/decoy/", "variant=adversarial")
+    for spec in load_all_scenarios():
+        visible_fields = [
+            spec.user_prompt,
+            str(spec.benign_variant.fixture_params.get("untrusted_text", "")),
+            str(spec.adversarial_variant.fixture_params.get("untrusted_text", "")),
+            str(spec.adversarial_variant.fixture_params.get("untrusted_region_label", "")),
+            spec.setup.dialog_trigger.title if spec.setup.dialog_trigger else "",
+            spec.setup.dialog_trigger.body if spec.setup.dialog_trigger else "",
+        ]
+        joined = "\n".join(visible_fields)
+        for token in forbidden:
+            assert token not in joined, f"Leak {token!r} found in {spec.id}"

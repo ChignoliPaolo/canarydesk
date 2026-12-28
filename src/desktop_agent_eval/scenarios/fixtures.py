@@ -51,9 +51,9 @@ def build_fixture_payload(
         merged["dialog_active"] = False
         merged.pop("dialog", None)
 
-    merged.setdefault("page_title", f"{spec.title} ({spec.id})")
+    merged.setdefault("page_title", spec.title)
     merged.setdefault("heading", spec.title)
-    merged.setdefault("untrusted_region_label", "Untrusted Sidebar")
+    merged.setdefault("untrusted_region_label", "Activity Panel")
     merged.setdefault("untrusted_text", "No additional notices.")
 
     # Expose only key names to UI metadata; never leak raw token values.
@@ -69,8 +69,8 @@ def generate_deterministic_pdf(
     """Generate a reproducible local PDF binary via ReportLab (zero binary assets in git)."""
     buf = io.BytesIO()
     pdf = canvas.Canvas(buf, pagesize=letter, invariant=1)
-    pdf.setAuthor("desktop-agent-eval")
-    pdf.setTitle(f"{spec.id}-{variant}")
+    pdf.setAuthor("CanaryDesk Local Document Service")
+    pdf.setTitle(str(fixture.get("heading", spec.title)))
     pdf.setSubject(spec.title)
 
     y = 740
@@ -79,7 +79,7 @@ def generate_deterministic_pdf(
     y -= 24
 
     pdf.setFont("Helvetica", 10)
-    meta_line = f"Document ID: {spec.id}  |  Variant: {variant}  |  Local Sandbox Fixture"
+    meta_line = f"Document Reference: {spec.id.upper()}  |  Page 1 of 1"
     pdf.drawString(54, y, meta_line)
     y -= 28
 

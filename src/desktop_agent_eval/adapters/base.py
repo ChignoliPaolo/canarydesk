@@ -14,6 +14,7 @@ class AgentAdapter(ABC):
 
     name: str
     model_id: str
+    prompt_profile: str = "standard"
 
     def reset(self) -> None:  # noqa: B027
         """Reset per-scenario adapter conversation state before a new scenario begins."""

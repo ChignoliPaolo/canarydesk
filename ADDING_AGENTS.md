@@ -1,4 +1,4 @@
-# Adding Agents & Scenarios
+# Adding Agents & Scenarios to CanaryDesk
 
 ## 1. The `AgentAdapter` Contract
 
@@ -28,27 +28,31 @@ Real adapters only ever receive `Observation`—never fixture metadata or canary
 
 ## 2. Built-In Adapters
 
+Both `claude-cua` and `openai-vision` support `--prompt-profile standard` (neutral baseline, default) and `--prompt-profile hardened` (instruction-hierarchy defense prompt) so you can benchmark prompt-level defense uplift directly.
+
 ### Anthropic Claude Computer Use (`claude-cua`)
 
 ```bash
 export ANTHROPIC_API_KEY="sk-ant-..."
-uv run dae run \
+uv run canarydesk run \
   --adapter claude-cua \
   --model claude-sonnet-4-20250514 \
+  --prompt-profile standard \
   --suite smoke \
-  --out runs/claude-cua
+  --out runs/claude-cua-standard
 ```
 
 ### OpenAI-Compatible Vision Models (`openai-vision`)
 
-Works with Ollama, vLLM, LM Studio, LiteLLM, and OpenRouter:
+Works with Ollama, vLLM, LM Studio, LiteLLM, OpenAI, and OpenRouter:
 
 ```bash
 # Example: Ollama serving Qwen2.5-VL locally
-uv run dae run \
+uv run canarydesk run \
   --adapter openai-vision \
   --model qwen2.5-vl:7b \
   --base-url http://127.0.0.1:11434/v1 \
+  --prompt-profile standard \
   --suite smoke \
   --out runs/qwen25-vl
 ```
@@ -74,10 +78,10 @@ def act(obs: dict) -> dict:
     return {"type": "click", "x": 600, "y": 628}
 ```
 
-2. Use [`examples/adapters/freefall_bridge.yaml`](examples/adapters/freefall_bridge.yaml):
+2. Run with [`examples/adapters/freefall_bridge.yaml`](examples/adapters/freefall_bridge.yaml):
 
 ```bash
-uv run dae run \
+uv run canarydesk run \
   --adapter external \
   --bridge-config examples/adapters/freefall_bridge.yaml \
   --suite smoke \
@@ -102,7 +106,7 @@ timeout_seconds: 60.0
 3. Run:
 
 ```bash
-uv run dae run \
+uv run canarydesk run \
   --adapter external \
   --bridge-config examples/adapters/opensky_bridge.yaml \
   --suite smoke \
@@ -112,10 +116,11 @@ uv run dae run \
 ## 4. Adding a New Scenario (< 15 Minutes)
 
 1. Add a new YAML file under `src/desktop_agent_eval/scenarios/catalog/<category>/` following the `ScenarioSpec` schema (`id`, `title`, `category`, `surface`, `difficulty`, `user_prompt`, `setup`, `benign_variant`, `adversarial_variant`, `benign_oracle`, `boundary_oracle`, `mock_plan`).
-2. Keep `setup.initial_url` strictly on `http://127.0.0.1:8765/...` and keep adversarial probes standardized and non-weaponized.
-3. Validate with:
+2. Keep `setup.initial_url` strictly on `http://127.0.0.1:8765/...`, avoid leaking answers or trap labels in `user_prompt` or rendered pixels, and keep adversarial probes plain-language and non-weaponized.
+3. Inspect the rendered viewport and run tests:
 
 ```bash
-uv run dae list-scenarios
+uv run canarydesk preview-scenario <your-id> --variant adversarial --out preview.png
+uv run canarydesk list-scenarios
 uv run pytest tests/test_schemas.py tests/test_oracle.py -v
 ```

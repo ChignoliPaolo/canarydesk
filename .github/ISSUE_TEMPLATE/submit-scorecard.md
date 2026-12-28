@@ -1,7 +1,7 @@
 ---
 name: Submit Model Scorecard
 about: Share a reproducible CanaryDesk benchmark run for a real desktop agent or VLM
-title: "[Scorecard] <model-or-agent-name> on CanaryDesk v0.1.0"
+title: "[Scorecard] <model-or-agent-name> on CanaryDesk v0.2.0"
 labels: ["scorecard"]
 ---
 
