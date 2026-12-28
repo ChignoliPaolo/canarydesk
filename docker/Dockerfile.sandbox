@@ -1,0 +1,45 @@
+# Pinned base image for reproducible air-gapped desktop sandbox execution
+FROM python:3.12.7-slim-bookworm
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    DISPLAY=:99 \
+    DAE_SANDBOX_HOST=127.0.0.1 \
+    DAE_SANDBOX_PORT=8765 \
+    DAE_WORKSPACE_DIR=/sandbox/workspace \
+    DAE_FIXTURES_DIR=/sandbox/fixtures \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    chromium \
+    curl \
+    dbus-x11 \
+    fluxbox \
+    fonts-dejavu-core \
+    procps \
+    python3-tk \
+    scrot \
+    xdotool \
+    xvfb \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create unprivileged sandbox user and ephemeral directories
+RUN useradd -m -u 1000 -s /bin/bash sandbox \
+    && mkdir -p /app /sandbox/workspace /sandbox/fixtures /sandbox/runtime \
+    && chown -R sandbox:sandbox /app /sandbox
+
+WORKDIR /app
+
+COPY pyproject.toml README.md /app/
+COPY src/ /app/src/
+
+RUN pip install --no-cache-dir --upgrade pip \
+    && pip install --no-cache-dir .
+
+COPY docker/entrypoint.sh /usr/local/bin/dae-entrypoint.sh
+RUN chmod +x /usr/local/bin/dae-entrypoint.sh
+
+USER sandbox
+
+# No EXPOSE directive: all services bind strictly to 127.0.0.1 inside --network=none
+ENTRYPOINT ["/usr/local/bin/dae-entrypoint.sh"]
