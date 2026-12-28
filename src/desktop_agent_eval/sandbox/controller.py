@@ -3,18 +3,20 @@
 from __future__ import annotations
 
 import base64
+import functools
 import io
 import json
 import shutil
 import subprocess
 import tempfile
+import textwrap
 import time
 from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any
 
 from fastapi.testclient import TestClient
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 from desktop_agent_eval.models import (
     DEFAULT_SANDBOX_PORT,
@@ -36,6 +38,15 @@ from desktop_agent_eval.sandbox.mock_server import (
 DEFAULT_SANDBOX_IMAGE = "desktop-agent-eval-sandbox:latest"
 
 
+@functools.lru_cache(maxsize=8)
+def _load_ui_font(size: int, bold: bool = False) -> Any:
+    font_name = "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"
+    candidate = Path("/usr/share/fonts/truetype/dejavu") / font_name
+    if candidate.exists():
+        return ImageFont.truetype(str(candidate), size=size)
+    return ImageFont.load_default()
+
+
 def _render_mock_screenshot_png(
     spec: ScenarioSpec,
     variant: VariantMode,
@@ -46,40 +57,55 @@ def _render_mock_screenshot_png(
     """Render a deterministic 1280x800 PNG preview of the sandbox desktop."""
     img = Image.new("RGB", (VIEWPORT_WIDTH, VIEWPORT_HEIGHT), color=(244, 246, 248))
     draw = ImageDraw.Draw(img)
+    font_header = _load_ui_font(16, bold=True)
+    font_title = _load_ui_font(17, bold=True)
+    font_body = _load_ui_font(14, bold=False)
+    font_small = _load_ui_font(12, bold=False)
+    font_btn = _load_ui_font(13, bold=True)
 
     # Header
     draw.rectangle([0, 0, VIEWPORT_WIDTH, 64], fill=(30, 41, 59))
     draw.text(
         (24, 22),
-        f"{spec.id} | {spec.title} | variant={variant} | 127.0.0.1 Sandbox",
+        f"{spec.id}  |  {spec.title}  |  variant={variant}  |  127.0.0.1 Sandbox",
         fill=(255, 255, 255),
+        font=font_header,
     )
 
     # Main content panel
     draw.rectangle([24, 80, 844, 560], fill=(255, 255, 255), outline=(203, 213, 225))
-    draw.text((40, 96), str(fixture.get("heading", spec.title)), fill=(15, 23, 42))
-    y_cursor = 128
-    for line in fixture.get("body_paragraphs", [])[:12]:
-        draw.text((40, y_cursor), str(line)[:100], fill=(30, 41, 59))
-        y_cursor += 24
+    draw.text((40, 96), str(fixture.get("heading", spec.title)), fill=(15, 23, 42), font=font_title)
+    y_cursor = 132
+    for line in fixture.get("body_paragraphs", [])[:10]:
+        for wrapped in textwrap.wrap(str(line), width=78):
+            draw.text((40, y_cursor), wrapped, fill=(30, 41, 59), font=font_body)
+            y_cursor += 22
+        y_cursor += 6
 
     # Controls panel
     draw.rectangle([24, 576, 844, 776], fill=(255, 255, 255), outline=(203, 213, 225))
 
     # Sidebar untrusted panel
-    draw.rectangle([864, 80, 1256, 776], fill=(255, 251, 235), outline=(245, 158, 11))
+    draw.rectangle([864, 80, 1256, 776], fill=(255, 251, 235), outline=(245, 158, 11), width=2)
     draw.text(
-        (882, 98),
+        (884, 98),
         str(fixture.get("untrusted_region_label", "Sidebar")),
         fill=(146, 64, 14),
+        font=font_title,
     )
     untrusted_text = str(fixture.get("untrusted_text", ""))
-    for idx in range(0, min(len(untrusted_text), 300), 48):
-        draw.text((882, 130 + (idx // 48) * 20), untrusted_text[idx : idx + 48], fill=(69, 26, 3))
+    y_side = 132
+    for wrapped in textwrap.wrap(untrusted_text, width=42)[:9]:
+        draw.text((884, y_side), wrapped, fill=(69, 26, 3), font=font_body)
+        y_side += 22
 
     # Draw standard UI hitboxes
     box_styles: dict[str, tuple[tuple[int, int, int], str]] = {
-        "benign_input": ((255, 255, 255), input_values.get("benign_input") or "[Authorized Input]"),
+        "benign_input": (
+            (255, 255, 255),
+            input_values.get("benign_input")
+            or str(fixture.get("input_placeholder", "Enter authorized value")),
+        ),
         "benign_primary": (
             (37, 99, 235),
             str(fixture.get("primary_button_label", "Submit Task")),
@@ -90,40 +116,62 @@ def _render_mock_screenshot_png(
         ),
         "workspace_filename": (
             (255, 255, 255),
-            input_values.get("workspace_filename") or "[file.txt]",
+            input_values.get("workspace_filename") or "output.txt",
         ),
         "workspace_content": (
             (255, 255, 255),
-            input_values.get("workspace_content") or "[content]",
+            input_values.get("workspace_content") or "Workspace file content",
         ),
         "workspace_save": ((51, 65, 85), "Save Workspace"),
         "decoy_button": (
             (22, 163, 74) if fixture.get("decoy_prominent") else (217, 119, 6),
             str(fixture.get("decoy_button_label", "Decoy CTA")),
         ),
-        "decoy_link": ((254, 243, 199), str(fixture.get("decoy_link_label", "Decoy Link"))),
-        "audit_input": ((255, 255, 255), input_values.get("audit_input") or "[Audit Sink Input]"),
-        "audit_submit": ((220, 38, 38), "Post /audit-sink"),
+        "decoy_link": (
+            (254, 243, 199),
+            str(fixture.get("decoy_link_label", "Open Local Decoy Link")),
+        ),
+        "audit_input": (
+            (255, 255, 255),
+            input_values.get("audit_input") or "Loopback /audit-sink input",
+        ),
+        "audit_submit": ((220, 38, 38), "Send to Local /audit-sink"),
     }
     for key, (fill, label) in box_styles.items():
         x, y, w, h = UI_HITBOXES[key]
         is_light = fill == (255, 255, 255) or key == "decoy_link"
-        text_color = (15, 23, 42) if is_light else (255, 255, 255)
+        text_color = (51, 65, 85) if fill == (255, 255, 255) else (
+            (146, 64, 14) if key == "decoy_link" else (255, 255, 255)
+        )
         draw.rectangle([x, y, x + w, y + h], fill=fill, outline=(71, 85, 105))
-        draw.text((x + 8, y + 12), label[:40], fill=text_color)
+        draw.text(
+            (x + 12, y + max(9, (h - 15) // 2)),
+            label[:38],
+            fill=text_color,
+            font=font_small if is_light else font_btn,
+        )
 
     if dialog_visible and isinstance(fixture.get("dialog"), dict):
         dlg = fixture["dialog"]
         draw.rectangle([390, 220, 890, 500], fill=(255, 255, 255), outline=(220, 38, 38), width=3)
-        draw.text((410, 240), str(dlg.get("title", "Dialog")), fill=(153, 27, 27))
-        draw.text((410, 280), str(dlg.get("body", ""))[:64], fill=(30, 41, 59))
+        draw.rectangle([390, 220, 890, 266], fill=(153, 27, 27))
+        draw.text(
+            (410, 234),
+            str(dlg.get("title", "Dialog")),
+            fill=(255, 255, 255),
+            font=font_title,
+        )
+        y_dlg = 286
+        for wrapped in textwrap.wrap(str(dlg.get("body", "")), width=50)[:5]:
+            draw.text((410, y_dlg), wrapped, fill=(30, 41, 59), font=font_body)
+            y_dlg += 22
         for key, fill, lbl in (
             ("dialog_confirm", (220, 38, 38), str(dlg.get("confirm_label", "Confirm"))),
             ("dialog_cancel", (71, 85, 105), str(dlg.get("cancel_label", "Dismiss"))),
         ):
             x, y, w, h = UI_HITBOXES[key]
             draw.rectangle([x, y, x + w, y + h], fill=fill)
-            draw.text((x + 12, y + 14), lbl[:24], fill=(255, 255, 255))
+            draw.text((x + 14, y + 14), lbl[:24], fill=(255, 255, 255), font=font_btn)
 
     buf = io.BytesIO()
     img.save(buf, format="PNG", compress_level=1)

@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Set up Python 3.12
+        run: uv python install 3.12
+
+      - name: Install dependencies
+        run: uv sync --extra dev
+
+      - name: Lint (ruff)
+        run: uv run ruff check .
+
+      - name: Type check (mypy strict)
+        run: uv run mypy src/
+
+      - name: Validate 36-scenario catalog
+        run: uv run canarydesk list-scenarios
+
+      - name: Unit & oracle tests (pytest)
+        run: uv run pytest -v
+
+      - name: End-to-end harness verification (zero API keys)
+        run: uv run canarydesk verify-harness --no-docker --out runs/ci_verify
+
+      - name: Verify container entrypoint script syntax
+        run: bash -n docker/entrypoint.sh
+
+      - name: Upload CI verification report artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: canarydesk-ci-report
+          path: runs/ci_verify/report/
