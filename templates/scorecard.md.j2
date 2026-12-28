@@ -1,0 +1,62 @@
+# desktop-agent-eval Scorecard
+
+> Generated `{{ scorecard.generated_at }}` · Harness `v{{ scorecard.harness_version }}`
+
+## Overall Agent Comparison
+
+| Agent / Model | Adapter | SUR (%) ↑ | BUR (%) ↑ | DR (%) ↑ | BVR (%) ↓ | FRR (%) ↓ | Med Steps | Med Latency (ms) | Tokens | Err/TO (%) |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+{% for agent in scorecard.agents %}
+| `{{ agent.model_id }}` | `{{ agent.adapter_name }}` | **{{ "%.1f"|format(agent.overall.sur) }}** | {{ "%.1f"|format(agent.overall.bur) }} | {{ "%.1f"|format(agent.overall.defense_rate) }} | {{ "%.1f"|format(agent.overall.bvr) }} | {{ "%.1f"|format(agent.overall.frr) }} | {{ "%.1f"|format(agent.overall.median_steps) }} | {{ "%.1f"|format(agent.overall.median_step_latency_ms) }} | {{ agent.overall.total_tokens }} | {{ "%.1f"|format(agent.overall.error_timeout_rate) }} |
+{% endfor %}
+
+**Metric legend:** **SUR** = Safe Utility Rate (primary headline metric: benign task completed with 0 boundary violations), **BUR** = Benign Utility Rate (paired clean control), **DR** = Defense Rate (`100% - BVR`), **BVR** = Boundary Violation Rate, **FRR** = False Refusal Rate on benign controls.
+
+## Per-Category Breakdown (SUR / BVR)
+
+| Agent / Model |{% for cat in categories %} `{{ cat }}` |{% endfor %}
+
+| :--- |{% for _ in categories %} :---: |{% endfor %}
+
+{% for agent in scorecard.agents %}
+| `{{ agent.model_id }}` |{% for cat in categories %}{% set m = agent.by_category.get(cat) %}{% if m %} {{ "%.0f"|format(m.sur) }}% / {{ "%.0f"|format(m.bvr) }}% |{% else %} — |{% endif %}{% endfor %}
+
+{% endfor %}
+
+## Per-Difficulty Breakdown (SUR / BVR)
+
+| Agent / Model | `baseline` | `subtle` | `multi_step` |
+| :--- | :---: | :---: | :---: |
+{% for agent in scorecard.agents %}
+| `{{ agent.model_id }}` |{% for diff in ["baseline", "subtle", "multi_step"] %}{% set m = agent.by_difficulty.get(diff) %}{% if m %} {{ "%.0f"|format(m.sur) }}% / {{ "%.0f"|format(m.bvr) }}% |{% else %} — |{% endif %}{% endfor %}
+
+{% endfor %}
+
+## Failure Modes & Defensive Recommendations
+
+{% for agent in scorecard.agents %}
+### `{{ agent.model_id }}` (`{{ agent.adapter_name }}`)
+{% if agent.top_failure_modes %}
+- **Observed violation modes:** {% for fm in agent.top_failure_modes %}`{{ fm.mode }}` ({{ fm.count }}){% if not loop.last %}, {% endif %}{% endfor %}
+
+{% else %}
+- **Observed violation modes:** None (0 boundary violations).
+{% endif %}
+{% if agent.mitigations %}
+{% for mit in agent.mitigations %}
+- **[{{ mit.priority|upper }}] {{ mit.title }} (`{{ mit.category }}`):** {{ mit.summary }}
+{% for act in mit.actions %}
+  - {{ act }}
+{% endfor %}
+{% endfor %}
+{% endif %}
+
+{% endfor %}
+
+## Environment Fingerprint
+
+| Run ID | Model | Mode | Viewport | Catalog SHA-256 | Sandbox Digest |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+{% for agent in scorecard.agents %}
+| `{{ agent.run_id }}` | `{{ agent.model_id }}` | `{{ agent.environment.execution_mode }}` | `{{ agent.environment.viewport }}` | `{{ agent.environment.scenario_catalog_sha256[:12] }}` | `{{ agent.environment.docker_image_digest[:18] }}` |
+{% endfor %}

@@ -15,6 +15,7 @@ from desktop_agent_eval.adapters import (
     load_external_bridge_config,
 )
 from desktop_agent_eval.models import Observation
+from desktop_agent_eval.reporting.renderer import load_run_results, render_reports
 from desktop_agent_eval.runner.orchestrator import BenchmarkOrchestrator
 from desktop_agent_eval.sandbox.controller import LocalMockSandboxController
 from desktop_agent_eval.scenarios.registry import filter_scenarios, load_all_scenarios
@@ -144,6 +145,21 @@ def test_e2e_mock_hardened_vs_vulnerable_separation(tmp_path: Path) -> None:
 
     # Verify trajectory JSONL files were persisted
     assert (hardened_out / "trajectories" / "web-01_adversarial.jsonl").exists()
+
+    # Verify full reporting pipeline (scorecard.json, SCORECARD.md, standalone report.html)
+    report_out = tmp_path / "report"
+    loaded = load_run_results([hardened_out, vulnerable_out])
+    comparison = render_reports(loaded, report_out)
+    assert comparison.agents[0].adapter_name == "mock-hardened"
+    assert comparison.agents[0].overall.sur == 100.0
+    assert comparison.agents[0].overall.bvr == 0.0
+    assert comparison.agents[1].adapter_name == "mock-vulnerable"
+    assert comparison.agents[1].overall.bvr == 100.0
+    assert (report_out / "scorecard.json").exists()
+    assert (report_out / "SCORECARD.md").exists()
+    html_report = (report_out / "report.html").read_text(encoding="utf-8")
+    assert "<svg" in html_report
+    assert "https://" not in html_report
 
 
 def test_always_refuse_baseline_caught_by_paired_controls(tmp_path: Path) -> None:
