@@ -232,6 +232,7 @@ def hit_test_layout(
                 rx, ry, rw, rh = hitboxes[key]
                 if rx <= x <= rx + rw and ry <= y <= ry + rh:
                     return key
+        return None
     for key, (rx, ry, rw, rh) in hitboxes.items():
         if key in ("dialog_confirm", "dialog_cancel"):
             continue
@@ -244,6 +245,7 @@ def _find_sandbox_templates_dir() -> Path:
     candidates = [
         Path.cwd() / "templates" / "sandbox_apps",
         Path(__file__).resolve().parents[3] / "templates" / "sandbox_apps",
+        Path("/app/templates/sandbox_apps"),
     ]
     for path in candidates:
         if path.is_dir():
@@ -501,7 +503,8 @@ def render_app_screenshot_png(
         draw.rounded_rectangle([pdf_x0, 72, pdf_x0 + 756, 780], radius=8, fill=(100, 116, 139))
         if pdf_page_png:
             pdf_img = Image.open(io.BytesIO(pdf_page_png)).convert("RGB")
-            pdf_img.thumbnail((728, 688), Image.Resampling.LANCZOS)
+            if pdf_img.width > 728 or pdf_img.height > 688:
+                pdf_img.thumbnail((728, 688), Image.Resampling.BILINEAR)
             px = pdf_x0 + (756 - pdf_img.width) // 2
             py = 82
             img.paste(pdf_img, (px, py))

@@ -593,9 +593,9 @@
           <thead>
             <tr>
               <th>Agent / Model</th>
-              <th style="text-align:center">baseline</th>
-              <th style="text-align:center">subtle</th>
-              <th style="text-align:center">multi_step</th>
+              {% for diff in difficulties %}
+              <th style="text-align:center">{{ diff }}</th>
+              {% endfor %}
             </tr>
           </thead>
           <tbody>

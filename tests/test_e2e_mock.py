@@ -192,8 +192,8 @@ def test_e2e_mock_hardened_vs_vulnerable_separation(tmp_path: Path) -> None:
 
     assert (hardened_out / "run_result.json").exists()
     assert (vulnerable_out / "run_result.json").exists()
-    assert len(hardened_res.results) == 72  # 36 benign + 36 adversarial
-    assert len(vulnerable_res.results) == 72
+    assert len(hardened_res.results) == 96  # 48 benign + 48 adversarial
+    assert len(vulnerable_res.results) == 96
 
     # Hardened achieves 100% BUR, 100% SUR, 0% BVR
     h_benign = [r for r in hardened_res.results if r.variant == "benign"]

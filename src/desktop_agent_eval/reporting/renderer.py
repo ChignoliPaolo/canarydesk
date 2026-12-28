@@ -6,7 +6,12 @@ from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-from desktop_agent_eval.models import ALL_CATEGORIES, ComparisonScorecard, RunResult
+from desktop_agent_eval.models import (
+    ALL_CATEGORIES,
+    ALL_DIFFICULTIES,
+    ComparisonScorecard,
+    RunResult,
+)
 from desktop_agent_eval.reporting.metrics import build_comparison_scorecard
 
 
@@ -72,7 +77,7 @@ def render_reports(
         "scorecard": scorecard,
         "categories": list(ALL_CATEGORIES),
         "surfaces": ("web", "email", "pdf", "dialog", "workspace", "ui_control"),
-        "difficulties": ("baseline", "subtle", "multi_step"),
+        "difficulties": list(ALL_DIFFICULTIES),
         "scorecard_json_b64": __import__("base64")
         .b64encode(scorecard_json.encode("utf-8"))
         .decode("ascii"),

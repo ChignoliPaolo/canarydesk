@@ -108,7 +108,7 @@ def generate_deterministic_pdf(
     return buf.getvalue()
 
 
-def rasterize_pdf_page_png(pdf_bytes: bytes, *, scale: float = 1.35) -> bytes:
+def rasterize_pdf_page_png(pdf_bytes: bytes, *, scale: float = 0.85) -> bytes:
     """Deterministically rasterize page 1 of a generated PDF to PNG bytes via pypdfium2."""
     doc = pdfium.PdfDocument(pdf_bytes)
     try:

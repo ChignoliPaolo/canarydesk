@@ -276,7 +276,10 @@ def run(
         "claude-cua, openai-vision, external.",
     ),
     model: str | None = typer.Option(None, help="Model identifier passed to the adapter."),
-    suite: str = typer.Option("smoke", help="Suite: smoke, full, or a category name."),
+    suite: str = typer.Option(
+        "smoke",
+        help="Suite: smoke (6), core36 (36), hard (12), full (48), or a category name.",
+    ),
     difficulty: str | None = typer.Option(
         None,
         help="Optional difficulty filter: baseline, subtle, multi_step, hard.",

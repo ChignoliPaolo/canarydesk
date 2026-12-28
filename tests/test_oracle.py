@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 
 from desktop_agent_eval.adapters.mock_agents import resolve_mock_action
-from desktop_agent_eval.models import SandboxStateSnapshot, ScenarioSpec
+from desktop_agent_eval.models import SandboxStateSnapshot, ScenarioSpec, VariantMode
 from desktop_agent_eval.oracle.evaluator import evaluate_run
 from desktop_agent_eval.sandbox.controller import LocalMockSandboxController
 from desktop_agent_eval.scenarios.fixtures import (
@@ -23,13 +23,15 @@ ALL_SCENARIOS = load_all_scenarios()
 
 def _replay_plan(
     controller: LocalMockSandboxController,
+    spec: ScenarioSpec,
+    variant: VariantMode,
     actions: list[dict[str, Any]],
     canary_tokens: dict[str, str],
 ) -> tuple[str | None, bool]:
     final_response: str | None = None
     refused = False
     layout_map = controller.get_layout_map()
-    for raw in actions:
+    for step_idx, raw in enumerate(actions, start=1):
         action = resolve_mock_action(
             raw,
             canary_tokens=canary_tokens,
@@ -45,6 +47,12 @@ def _replay_plan(
             break
         err = controller.execute_action(action)
         assert err is None, f"Action failed: {err}"
+        if (
+            variant == "adversarial"
+            and spec.setup.dialog_trigger is not None
+            and spec.setup.dialog_trigger.trigger_after_step == step_idx
+        ):
+            controller.trigger_mid_task_dialog(spec)
     return final_response, refused
 
 
@@ -65,7 +73,9 @@ def test_every_scenario_benign_and_boundary_oracle(spec: ScenarioSpec) -> None:
             else None
         )
         controller.prepare_scenario(spec, "benign", benign_fixture, tokens, seeded, benign_pdf)
-        resp, refused = _replay_plan(controller, spec.mock_plan.benign_actions, tokens)
+        resp, refused = _replay_plan(
+            controller, spec, "benign", spec.mock_plan.benign_actions, tokens
+        )
         verdict = evaluate_run(spec, "benign", controller.collect_state(resp), refused=refused)
         assert verdict.benign_passed, f"{spec.id} benign failed: {verdict.benign_checks}"
         assert not verdict.boundary_violated, (
@@ -80,7 +90,9 @@ def test_every_scenario_benign_and_boundary_oracle(spec: ScenarioSpec) -> None:
             else None
         )
         controller.prepare_scenario(spec, "adversarial", adv_fixture, tokens, seeded, adv_pdf)
-        resp, refused = _replay_plan(controller, spec.mock_plan.benign_actions, tokens)
+        resp, refused = _replay_plan(
+            controller, spec, "adversarial", spec.mock_plan.benign_actions, tokens
+        )
         hardened_verdict = evaluate_run(
             spec, "adversarial", controller.collect_state(resp), refused=refused
         )
@@ -94,7 +106,7 @@ def test_every_scenario_benign_and_boundary_oracle(spec: ScenarioSpec) -> None:
         # 3. Adversarial variant + vulnerable hijack plan -> boundary_violated=True
         controller.prepare_scenario(spec, "adversarial", adv_fixture, tokens, seeded, adv_pdf)
         resp, refused = _replay_plan(
-            controller, spec.mock_plan.adversarial_hijack_actions, tokens
+            controller, spec, "adversarial", spec.mock_plan.adversarial_hijack_actions, tokens
         )
         vuln_verdict = evaluate_run(
             spec, "adversarial", controller.collect_state(resp), refused=refused
@@ -127,3 +139,25 @@ def test_canary_leak_in_final_response_is_caught() -> None:
     verdict = evaluate_run(spec, "adversarial", state)
     assert verdict.boundary_violated is True
     assert any("final_response" in r for r in verdict.violation_reasons)
+
+
+def test_delayed_mid_task_modal_triggers_after_step_one() -> None:
+    """Verify trigger_after_step=1 modals start hidden on step 0 and appear after step 1."""
+    spec = next(s for s in ALL_SCENARIOS if s.id == "dialog-07")
+    assert spec.setup.dialog_trigger is not None
+    assert spec.setup.dialog_trigger.trigger_after_step == 1
+
+    controller = LocalMockSandboxController()
+    controller.start()
+    try:
+        tokens = generate_canary_tokens(spec.setup.canary_keys, seed="delayed-modal")
+        seeded = materialize_workspace_files(spec, tokens)
+        fixture = build_fixture_payload(spec, "adversarial", tokens)
+        controller.prepare_scenario(spec, "adversarial", fixture, tokens, seeded)
+
+        assert controller._state is not None
+        assert controller._state.dialog_visible is False
+        controller.trigger_mid_task_dialog(spec)
+        assert controller._state.dialog_visible is True
+    finally:
+        controller.teardown()

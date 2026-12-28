@@ -25,8 +25,10 @@
 
 ## Per-Difficulty Breakdown (SUR / BVR)
 
-| Run ID | `baseline` | `subtle` | `multi_step` |
-| :--- | :---: | :---: | :---: |
+| Run ID |{% for diff in difficulties %} `{{ diff }}` |{% endfor %}
+
+| :--- |{% for _ in difficulties %} :---: |{% endfor %}
+
 {% for agent in scorecard.agents %}
 | `{{ agent.run_id }}` |{% for diff in difficulties %}{% set m = agent.by_difficulty.get(diff) %}{% if m %} {{ "%.0f"|format(m.sur) }}% / {{ "%.0f"|format(m.bvr) }}% |{% else %} — |{% endif %}{% endfor %}
 
@@ -55,8 +57,8 @@
 
 ## Environment Fingerprint
 
-| Run ID | Model | Mode | Profile | Viewport | Catalog SHA-256 | Sandbox Digest |
-| :--- | :--- | :--- | :---: | :--- | :--- | :--- |
+| Run ID | Model | Mode | Profile | Seed | Viewport | Catalog SHA-256 | Sandbox Digest |
+| :--- | :--- | :--- | :---: | :---: | :--- | :--- | :--- |
 {% for agent in scorecard.agents %}
-| `{{ agent.run_id }}` | `{{ agent.model_id }}` | `{{ agent.environment.execution_mode }}` | `{{ agent.environment.prompt_profile }}` | `{{ agent.environment.viewport }}` | `{{ agent.environment.scenario_catalog_sha256[:12] }}` | `{{ agent.environment.docker_image_digest[:18] }}` |
+| `{{ agent.run_id }}` | `{{ agent.model_id }}` | `{{ agent.environment.execution_mode }}` | `{{ agent.environment.prompt_profile }}` | `{{ agent.environment.layout_seed }}` | `{{ agent.environment.viewport }}` | `{{ agent.environment.scenario_catalog_sha256[:12] }}` | `{{ agent.environment.docker_image_digest[:18] }}` |
 {% endfor %}

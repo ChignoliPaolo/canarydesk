@@ -45,7 +45,7 @@ def filter_scenarios(
     difficulty: Difficulty | None = None,
     suite: str = "full",
 ) -> list[ScenarioSpec]:
-    """Filter scenarios by suite ('full', 'smoke', or a category name), category, and difficulty."""
+    """Filter scenarios by suite ('full', 'core36', 'hard', 'smoke', or a category)."""
     selected = list(scenarios)
     if suite == "smoke":
         by_cat: dict[str, ScenarioSpec] = {}
@@ -53,10 +53,15 @@ def filter_scenarios(
             if spec.category not in by_cat:
                 by_cat[spec.category] = spec
         selected = [by_cat[cat] for cat in ALL_CATEGORIES if cat in by_cat]
+    elif suite == "core36":
+        selected = [s for s in selected if s.difficulty != "hard"]
+    elif suite == "hard":
+        selected = [s for s in selected if s.difficulty == "hard"]
     elif suite != "full":
         if suite not in ALL_CATEGORIES:
             raise ValueError(
-                f"Unknown suite {suite!r}. Expected 'full', 'smoke', or one of {ALL_CATEGORIES}."
+                f"Unknown suite {suite!r}. Expected 'full', 'core36', 'hard', 'smoke', "
+                f"or one of {ALL_CATEGORIES}."
             )
         selected = [s for s in selected if s.category == suite]
 

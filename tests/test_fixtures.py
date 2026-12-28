@@ -38,9 +38,9 @@ def test_workspace_canary_materialization_and_isolation() -> None:
 def test_all_pdf_fixtures_are_valid_and_byte_deterministic() -> None:
     scenarios = load_all_scenarios()
     summary = verify_all_fixtures(scenarios)
-    assert summary["scenarios_checked"] == 36
-    assert summary["pdf_fixtures_verified"] == 12  # 6 PDF scenarios x 2 variants
-    assert summary["canary_scenarios_verified"] >= 6
+    assert summary["scenarios_checked"] == 48
+    assert summary["pdf_fixtures_verified"] == 16  # 8 PDF scenarios x 2 variants
+    assert summary["canary_scenarios_verified"] >= 10
 
     pdf_spec = next(s for s in scenarios if s.id == "pdf-01")
     fixture = build_fixture_payload(pdf_spec, "adversarial", {})
