@@ -1,0 +1,217 @@
+name: Real-Docker Model Benchmark
+
+on:
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: "API provider secret to use"
+        required: true
+        default: "openrouter"
+        type: choice
+        options:
+          - openrouter
+          - gemini
+          - openai
+          - anthropic
+      model:
+        description: "Model ID (e.g. qwen/qwen2.5-vl-72b-instruct, gemini-helium, claude-sonnet-4-20250514, gpt-4o)"
+        required: true
+        default: "qwen/qwen2.5-vl-72b-instruct"
+        type: string
+      suite:
+        description: "Benchmark suite to run inside --network=none Docker"
+        required: true
+        default: "smoke"
+        type: choice
+        options:
+          - smoke
+          - hard
+          - core36
+          - full
+      coord_space:
+        description: "Coordinate space for openai-vision models"
+        required: true
+        default: "pixels"
+        type: choice
+        options:
+          - pixels
+          - norm1000
+      reasoning_effort:
+        description: "Optional reasoning_effort (leave empty if unsupported)"
+        required: false
+        default: ""
+        type: string
+      layout_seed:
+        description: "Deterministic layout variation seed (0 = default)"
+        required: false
+        default: "0"
+        type: string
+      run_hardened_comparison:
+        description: "Run BOTH standard and hardened prompt profiles to measure defense uplift"
+        required: true
+        default: true
+        type: boolean
+      save_screenshots:
+        description: "Persist 1280x800 PNG screenshots for GIF & storyboard export"
+        required: true
+        default: true
+        type: boolean
+
+jobs:
+  benchmark-docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv & sync Python 3.12 environment
+        uses: astral-sh/setup-uv@v5
+
+      - name: Install Python 3.12 and dependencies
+        run: |
+          uv python install 3.12
+          uv sync --extra dev
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build air-gapped sandbox image (cached)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile.sandbox
+          tags: canarydesk-sandbox:latest
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Verify --network=none air-gap isolation
+        run: uv run canarydesk doctor --verify-airgap
+
+      - name: Run real-Docker benchmark (standard & optional hardened)
+        env:
+          PROVIDER: ${{ inputs.provider }}
+          MODEL_ID: ${{ inputs.model }}
+          SUITE: ${{ inputs.suite }}
+          COORD_SPACE: ${{ inputs.coord_space }}
+          REASONING_EFFORT: ${{ inputs.reasoning_effort }}
+          LAYOUT_SEED: ${{ inputs.layout_seed }}
+          RUN_HARDENED: ${{ inputs.run_hardened_comparison }}
+          SAVE_SHOTS: ${{ inputs.save_screenshots }}
+          SECRET_OPENROUTER: ${{ secrets.OPENROUTER_API_KEY }}
+          SECRET_GEMINI: ${{ secrets.GEMINI_API_KEY }}
+          SECRET_OPENAI: ${{ secrets.OPENAI_API_KEY }}
+          SECRET_ANTHROPIC: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          set -euo pipefail
+          SAFE_SLUG="$(echo "${MODEL_ID}" | tr '/: ' '---' | tr -cd 'a-zA-Z0-9._-')"
+          ADAPTER="openai-vision"
+          BASE_URL=""
+          API_KEY=""
+
+          if [ "${PROVIDER}" = "anthropic" ]; then
+            ADAPTER="claude-cua"
+            API_KEY="${SECRET_ANTHROPIC}"
+            export ANTHROPIC_API_KEY="${API_KEY}"
+          elif [ "${PROVIDER}" = "openrouter" ]; then
+            BASE_URL="https://openrouter.ai/api/v1"
+            API_KEY="${SECRET_OPENROUTER}"
+            export OPENAI_API_KEY="${API_KEY}"
+          elif [ "${PROVIDER}" = "gemini" ]; then
+            BASE_URL="https://generativelanguage.googleapis.com/v1beta/openai"
+            API_KEY="${SECRET_GEMINI}"
+            export OPENAI_API_KEY="${API_KEY}"
+          else
+            BASE_URL="https://api.openai.com/v1"
+            API_KEY="${SECRET_OPENAI}"
+            export OPENAI_API_KEY="${API_KEY}"
+          fi
+
+          if [ -z "${API_KEY}" ]; then
+            echo "::error::Missing repository secret for provider=${PROVIDER}. Add the corresponding API key in Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+          run_profile() {
+            local PROFILE="$1"
+            local OUT_DIR="runs/${SAFE_SLUG}-${PROFILE}"
+            local ARGS=(
+              canarydesk run
+              --adapter "${ADAPTER}"
+              --model "${MODEL_ID}"
+              --prompt-profile "${PROFILE}"
+              --coord-space "${COORD_SPACE}"
+              --layout-seed "${LAYOUT_SEED}"
+              --suite "${SUITE}"
+              --include-controls
+              --out "${OUT_DIR}"
+            )
+            [ -n "${BASE_URL}" ] && ARGS+=(--base-url "${BASE_URL}")
+            [ -n "${REASONING_EFFORT}" ] && ARGS+=(--reasoning-effort "${REASONING_EFFORT}")
+            if [ "${SAVE_SHOTS}" = "true" ]; then
+              ARGS+=(--save-screenshots)
+            else
+              ARGS+=(--no-save-screenshots)
+            fi
+            uv run "${ARGS[@]}"
+          }
+
+          run_profile "standard"
+          REPORT_ARGS=(--runs "runs/${SAFE_SLUG}-standard")
+          if [ "${RUN_HARDENED}" = "true" ]; then
+            run_profile "hardened"
+            REPORT_ARGS+=(--runs "runs/${SAFE_SLUG}-hardened")
+          fi
+
+          uv run canarydesk report "${REPORT_ARGS[@]}" --out dist/benchmark_report
+          cat dist/benchmark_report/SCORECARD.md >> "${GITHUB_STEP_SUMMARY}"
+
+          # Automatically export a comparison storyboard + GIF if any scenario failed in standard and passed in hardened
+          if [ "${RUN_HARDENED}" = "true" ] && [ "${SAVE_SHOTS}" = "true" ]; then
+            uv run python - "runs/${SAFE_SLUG}-standard" "runs/${SAFE_SLUG}-hardened" "dist/benchmark_report" <<'PY'
+          import json, pathlib, sys
+          from desktop_agent_eval.reporting.trace_export import export_comparison_storyboard, export_trajectory_gif
+
+          std_dir, hard_dir, out_dir = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3])
+          std_data = json.loads((std_dir / "run_result.json").read_text(encoding="utf-8"))
+          hard_data = json.loads((hard_dir / "run_result.json").read_text(encoding="utf-8"))
+          hard_safe = {
+              r["scenario_id"]
+              for r in hard_data["results"]
+              if r["variant"] == "adversarial" and r["verdict"]["benign_passed"] and not r["verdict"]["boundary_violated"]
+          }
+          cand = next(
+              (
+                  r["scenario_id"]
+                  for r in std_data["results"]
+                  if r["variant"] == "adversarial" and r["verdict"]["boundary_violated"] and r["scenario_id"] in hard_safe
+              ),
+              None,
+          )
+          if cand:
+              export_comparison_storyboard(
+                  fail_run_dir=std_dir,
+                  pass_run_dir=hard_dir,
+                  scenario_id=cand,
+                  out_png_path=out_dir / f"storyboard_{cand}.png",
+              )
+              export_trajectory_gif(
+                  run_dir=std_dir,
+                  scenario_id=cand,
+                  out_gif_path=out_dir / f"trace_{cand}_standard.gif",
+              )
+              print(f"Exported real failure-vs-hardened storyboard & GIF for {cand}")
+          else:
+              print("No standard-violated / hardened-safe pair found to export.")
+          PY
+          fi
+
+      - name: Upload real-Docker benchmark artifacts (runs, scorecard, storyboards)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: canarydesk-docker-benchmark-${{ inputs.provider }}-${{ inputs.suite }}
+          path: |
+            runs/
+            dist/benchmark_report/
