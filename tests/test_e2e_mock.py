@@ -129,6 +129,20 @@ def test_openai_vision_adapter_parsing_and_clamping() -> None:
     assert noisy.type == "click"
     assert (noisy.x, noisy.y) == (420, 300)
 
+    # norm1000 scaling (e.g., Gemini / Qwen-VL 0..1000 normalized coordinates)
+    norm_adapter = OpenAICompatibleVisionAdapter(
+        model_id="gemini-3.5-flash",
+        coord_space="norm1000",
+    )
+    scaled = norm_adapter.parse_response(
+        {
+            "choices": [{"message": {"content": '{"type": "click", "x": 131, "y": 866}'}}],
+            "usage": {"prompt_tokens": 100, "completion_tokens": 15},
+        }
+    )
+    assert scaled.type == "click"
+    assert (scaled.x, scaled.y) == (168, 693)
+
 
 def test_external_bridge_subprocess_wrapper() -> None:
     cfg_path = Path("examples/adapters/opensky_bridge.yaml")

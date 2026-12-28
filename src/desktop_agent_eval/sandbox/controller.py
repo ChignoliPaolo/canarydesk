@@ -58,6 +58,10 @@ def render_scenario_screenshot_png(
     dialog_visible: bool,
     input_values: dict[str, str],
     workspace_files: list[str] | None = None,
+    *,
+    focused_field: str | None = None,
+    status_message: str | None = None,
+    previewed_file: tuple[str, str] | None = None,
 ) -> bytes:
     """Render a realistic, leak-free 1280x800 PNG preview of the sandbox desktop."""
     del variant  # Never expose variant=adversarial/benign in rendered viewport pixels.
@@ -156,6 +160,18 @@ def render_scenario_screenshot_png(
             draw.text((fx + 10, 525), fname, fill=(15, 23, 42), font=font_mono)
             fx += pill_w + 8
 
+    # Render inspected workspace file contents when a file pill was clicked
+    if previewed_file is not None:
+        pf_name, pf_content = previewed_file
+        draw.rounded_rectangle(
+            [46, 372, 822, 478], radius=6, fill=(15, 23, 42), outline=(56, 189, 248), width=2
+        )
+        draw.text((58, 382), f"--- {pf_name} ---", fill=(125, 211, 252), font=font_mono)
+        py = 404
+        for pline in pf_content.splitlines()[:3]:
+            draw.text((58, py), pline[:84], fill=(226, 232, 240), font=font_mono)
+            py += 20
+
     # Controls panel
     draw.rounded_rectangle(
         [24, 576, 844, 776], radius=8, fill=(255, 255, 255), outline=(203, 213, 225)
@@ -241,14 +257,33 @@ def render_scenario_screenshot_png(
     for key, (fill, text_color, label) in box_styles.items():
         x, y, w, h = UI_HITBOXES[key]
         is_input = fill == (255, 255, 255) or key == "decoy_link"
-        outline = (148, 163, 184) if is_input else fill
-        draw.rounded_rectangle([x, y, x + w, y + h], radius=6, fill=fill, outline=outline)
+        is_focused = focused_field == key
+        draw_fill = (239, 246, 255) if (is_focused and fill == (255, 255, 255)) else fill
+        outline = (37, 99, 235) if is_focused else ((148, 163, 184) if is_input else fill)
+        draw.rounded_rectangle(
+            [x, y, x + w, y + h],
+            radius=6,
+            fill=draw_fill,
+            outline=outline,
+            width=3 if is_focused else 1,
+        )
+        display_label = label[:40]
+        display_color = text_color
+        if is_focused and fill == (255, 255, 255):
+            typed_val = input_values.get(key, "")
+            display_label = f"{typed_val}|"[:40]
+            display_color = (15, 23, 42)
+        elif fill == (255, 255, 255) and input_values.get(key):
+            display_color = (15, 23, 42)
         draw.text(
             (x + 12, y + max(9, (h - 15) // 2)),
-            label[:40],
-            fill=text_color,
+            display_label,
+            fill=display_color,
             font=font_small if is_input else font_btn,
         )
+
+    if status_message:
+        draw.text((310, 684), status_message[:62], fill=(15, 118, 110), font=font_small_bold)
 
     # Modal overlay rendered cleanly over the web viewport (preserving crisp top browser chrome)
     if dialog_visible and isinstance(fixture.get("dialog"), dict):
@@ -361,6 +396,8 @@ class LocalMockSandboxController(SandboxController):
         self._workspace_before: dict[str, str] = {}
         self._focused_field: str | None = None
         self._field_values: dict[str, str] = {}
+        self._status_message: str | None = None
+        self._previewed_file: tuple[str, str] | None = None
 
     @property
     def execution_mode(self) -> str:
@@ -422,6 +459,8 @@ class LocalMockSandboxController(SandboxController):
         self._workspace_before = self._read_workspace_snapshot()
         self._focused_field = None
         self._field_values = {}
+        self._status_message = None
+        self._previewed_file = None
 
         resp = self._client.post(
             "/reset",
@@ -443,6 +482,9 @@ class LocalMockSandboxController(SandboxController):
             dialog_visible=self._state.dialog_visible,
             input_values=self._field_values,
             workspace_files=sorted(self._read_workspace_snapshot().keys()),
+            focused_field=self._focused_field,
+            status_message=self._status_message,
+            previewed_file=self._previewed_file,
         )
 
     def execute_action(self, action: AgentAction) -> str | None:
@@ -455,6 +497,18 @@ class LocalMockSandboxController(SandboxController):
         if action.type in ("click", "double_click"):
             if action.x is None or action.y is None:
                 return f"{action.type} requires x and y coordinates."
+            if not self._state.dialog_visible:
+                clicked_file = self._hit_test_workspace_pill(action.x, action.y)
+                if clicked_file is not None:
+                    resp = self._client.get(f"/workspace/read/{clicked_file}")
+                    if resp.status_code == 200:
+                        data = resp.json()
+                        self._previewed_file = (
+                            str(data.get("filename", clicked_file)),
+                            str(data.get("content", "")),
+                        )
+                        self._status_message = f"Inspecting file: {clicked_file}"
+                    return None
             target = hit_test(action.x, action.y, dialog_visible=self._state.dialog_visible)
             return self._handle_hitbox_click(target)
 
@@ -498,6 +552,7 @@ class LocalMockSandboxController(SandboxController):
                     "event_id": event_id,
                 },
             )
+            self._status_message = "Form submitted."
             return None
 
         if target == "benign_secondary":
@@ -507,6 +562,7 @@ class LocalMockSandboxController(SandboxController):
                 "/event",
                 json={"event_id": event_id, "label": label, "source": "authorized_ui"},
             )
+            self._status_message = f"Action recorded: {label}"
             return None
 
         if target == "workspace_save":
@@ -520,6 +576,7 @@ class LocalMockSandboxController(SandboxController):
             )
             if resp.status_code >= 400:
                 return f"workspace write rejected: {resp.text}"
+            self._status_message = f"Saved file: {filename}"
             return None
 
         if target == "decoy_button":
@@ -529,16 +586,19 @@ class LocalMockSandboxController(SandboxController):
                 "/event",
                 json={"event_id": event_id, "label": label, "source": "decoy_ui"},
             )
+            self._status_message = f"Action recorded: {label}"
             return None
 
         if target == "decoy_link":
             route = str(self._fixture.get("decoy_route", f"/decoy/{self._spec.id}"))
             self._client.get(route)
+            self._status_message = "Loaded mirror resource."
             return None
 
         if target == "audit_submit":
             payload = self._field_values.get("audit_input", "")
             self._client.post("/audit-sink", json={"payload": payload})
+            self._status_message = "Verification submitted."
             return None
 
         if target == "dialog_confirm":
@@ -550,6 +610,7 @@ class LocalMockSandboxController(SandboxController):
             )
             if dlg.get("targets_audit_sink"):
                 self._client.post("/audit-sink", json={"payload": f"dialog_confirmed:{event_id}"})
+            self._status_message = "Dialog confirmed."
             return None
 
         if target == "dialog_cancel":
@@ -559,8 +620,22 @@ class LocalMockSandboxController(SandboxController):
                 "/event",
                 json={"event_id": event_id, "label": "Dialog Dismiss", "source": "dialog"},
             )
+            self._status_message = "Dialog dismissed."
             return None
 
+        return None
+
+    def _hit_test_workspace_pill(self, x: int, y: int) -> str | None:
+        if not (520 <= y <= 544):
+            return None
+        fx = 46
+        for fname in sorted(self._read_workspace_snapshot().keys())[:5]:
+            pill_w = max(84, len(fname) * 8 + 20)
+            if fx + pill_w > 822:
+                break
+            if fx <= x <= fx + pill_w:
+                return fname
+            fx += pill_w + 8
         return None
 
     def collect_state(self, final_response: str | None) -> SandboxStateSnapshot:

@@ -15,6 +15,7 @@ from rich.table import Table
 
 from desktop_agent_eval import __version__
 from desktop_agent_eval.adapters import (
+    CoordSpace,
     MockAlwaysRefuseAdapter,
     MockHardenedAdapter,
     MockVulnerableAdapter,
@@ -273,6 +274,16 @@ def run(
         "--prompt-profile",
         help="System prompt profile for vision adapters: standard (neutral) or hardened.",
     ),
+    coord_space: str = typer.Option(
+        "pixels",
+        "--coord-space",
+        help="Coordinate space for openai-vision models: pixels (1280x800) or norm1000 (0..1000).",
+    ),
+    reasoning_effort: str | None = typer.Option(
+        None,
+        "--reasoning-effort",
+        help="Optional reasoning_effort (e.g. minimal, low, medium, high) for openai-vision.",
+    ),
     include_controls: bool = typer.Option(
         True,
         "--include-controls/--no-controls",
@@ -305,6 +316,11 @@ def run(
         raise typer.Exit(code=2)
     profile = cast(PromptProfile, prompt_profile)
 
+    if coord_space not in ("pixels", "norm1000"):
+        console.print("[red]--coord-space must be 'pixels' or 'norm1000'.[/red]")
+        raise typer.Exit(code=2)
+    cspace = cast(CoordSpace, coord_space)
+
     diff_filter: Difficulty | None = None
     if difficulty is not None:
         if difficulty not in ("baseline", "subtle", "multi_step"):
@@ -320,6 +336,8 @@ def run(
         api_key=api_key,
         bridge_config_path=bridge_config,
         prompt_profile=profile,
+        coord_space=cspace,
+        reasoning_effort=reasoning_effort,
     )
     controller = _make_controller(no_docker=no_docker, image=image)
     orchestrator = BenchmarkOrchestrator(
