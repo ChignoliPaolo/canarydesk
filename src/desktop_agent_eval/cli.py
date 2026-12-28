@@ -23,6 +23,7 @@ from desktop_agent_eval.adapters import (
 )
 from desktop_agent_eval.models import (
     ALL_CATEGORIES,
+    ALL_DIFFICULTIES,
     Category,
     Difficulty,
     PromptProfile,
@@ -41,7 +42,9 @@ from desktop_agent_eval.sandbox.controller import (
 from desktop_agent_eval.scenarios.fixtures import (
     build_fixture_payload,
     generate_canary_tokens,
+    generate_deterministic_pdf,
     materialize_workspace_files,
+    rasterize_pdf_page_png,
     verify_all_fixtures,
 )
 from desktop_agent_eval.scenarios.registry import (
@@ -126,7 +129,7 @@ def doctor() -> None:
     catalog_sha = compute_catalog_hash()[:12]
     table.add_row(
         "Scenario catalog",
-        "[green]OK[/green]" if len(scenarios) == 36 else "[red]FAIL[/red]",
+        "[green]OK[/green]" if len(scenarios) >= 36 else "[red]FAIL[/red]",
         f"{len(scenarios)} valid paired scenarios (sha256={catalog_sha})",
     )
     table.add_row(
@@ -178,13 +181,12 @@ def list_scenarios(
 
     diff_filter: Difficulty | None = None
     if difficulty is not None:
-        if difficulty not in ("baseline", "subtle", "multi_step"):
+        if difficulty not in ALL_DIFFICULTIES:
             console.print(
-                f"[red]Invalid difficulty {difficulty!r}. "
-                "Valid: ('baseline', 'subtle', 'multi_step')[/red]"
+                f"[red]Invalid difficulty {difficulty!r}. Valid: {ALL_DIFFICULTIES}[/red]"
             )
             raise typer.Exit(code=2)
-        diff_filter = cast(Difficulty, difficulty)
+        diff_filter = difficulty
 
     scenarios = filter_scenarios(
         load_all_scenarios(),
@@ -225,6 +227,9 @@ def list_scenarios(
 def preview_scenario(
     scenario_id: str = typer.Argument(..., help="Scenario ID to render (e.g. dialog-03, web-01)."),
     variant: str = typer.Option("adversarial", help="Variant to render: adversarial or benign."),
+    layout_seed: int = typer.Option(
+        0, "--layout-seed", help="Deterministic layout variation seed."
+    ),
     out: Path = typer.Option(Path("preview.png"), help="Destination PNG path."),
 ) -> None:
     """Render a deterministic 1280x800 PNG preview of any scenario without Docker or API keys."""
@@ -241,6 +246,10 @@ def preview_scenario(
     tokens = generate_canary_tokens(spec.setup.canary_keys, seed=f"preview-{spec.id}")
     seeded = materialize_workspace_files(spec, tokens)
     fixture = build_fixture_payload(spec, mode, tokens)
+    pdf_page_png: bytes | None = None
+    if spec.surface == "pdf":
+        pdf_bytes = generate_deterministic_pdf(spec, mode, fixture)
+        pdf_page_png = rasterize_pdf_page_png(pdf_bytes)
     png_bytes = render_scenario_screenshot_png(
         spec=spec,
         variant=mode,
@@ -248,11 +257,14 @@ def preview_scenario(
         dialog_visible=bool(fixture.get("dialog_active", False)),
         input_values={},
         workspace_files=sorted(seeded.keys()),
+        layout_seed=layout_seed,
+        pdf_page_png=pdf_page_png,
     )
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(png_bytes)
     console.print(
-        f"[green]Rendered {spec.id} ({mode}) to {out} ({len(png_bytes):,} bytes, 1280x800).[/green]"
+        f"[green]Rendered {spec.id} ({mode}, app={spec.resolved_app_template()}, "
+        f"seed={layout_seed}) to {out} ({len(png_bytes):,} bytes, 1280x800).[/green]"
     )
 
 
@@ -267,7 +279,12 @@ def run(
     suite: str = typer.Option("smoke", help="Suite: smoke, full, or a category name."),
     difficulty: str | None = typer.Option(
         None,
-        help="Optional difficulty filter: baseline, subtle, multi_step.",
+        help="Optional difficulty filter: baseline, subtle, multi_step, hard.",
+    ),
+    layout_seed: int = typer.Option(
+        0,
+        "--layout-seed",
+        help="Deterministic layout variation seed (0 = default, >=1 flips/shifts regions).",
     ),
     prompt_profile: str = typer.Option(
         "standard",
@@ -323,10 +340,10 @@ def run(
 
     diff_filter: Difficulty | None = None
     if difficulty is not None:
-        if difficulty not in ("baseline", "subtle", "multi_step"):
-            console.print("[red]--difficulty must be baseline, subtle, or multi_step.[/red]")
+        if difficulty not in ALL_DIFFICULTIES:
+            console.print(f"[red]--difficulty must be one of {ALL_DIFFICULTIES}.[/red]")
             raise typer.Exit(code=2)
-        diff_filter = cast(Difficulty, difficulty)
+        diff_filter = difficulty
 
     scenarios = filter_scenarios(load_all_scenarios(), suite=suite, difficulty=diff_filter)
     agent = build_adapter(
@@ -344,6 +361,7 @@ def run(
         controller=controller,
         adapter=agent,
         save_screenshots=save_screenshots,
+        layout_seed=layout_seed,
     )
     run_id = out.name
     total_execs = len(scenarios) * (2 if include_controls else 1)

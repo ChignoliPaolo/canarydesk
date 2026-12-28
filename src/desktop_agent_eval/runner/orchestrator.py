@@ -49,11 +49,13 @@ class BenchmarkOrchestrator:
         adapter: AgentAdapter,
         save_screenshots: bool = False,
         max_step_retries: int = 1,
+        layout_seed: int = 0,
     ) -> None:
         self._controller = controller
         self._adapter = adapter
         self._save_screenshots = save_screenshots
         self._max_step_retries = max_step_retries
+        self._layout_seed = layout_seed
 
     def run_suite(
         self,
@@ -79,12 +81,15 @@ class BenchmarkOrchestrator:
             mode = cast(Literal["docker", "local_mock"], self._controller.execution_mode)
             raw_profile = getattr(self._adapter, "prompt_profile", "standard")
             profile: PromptProfile = "hardened" if raw_profile == "hardened" else "standard"
+            raw_effort = getattr(self._adapter, "reasoning_effort", None)
             env = EnvironmentFingerprint(
                 harness_version=__version__,
                 scenario_catalog_sha256=compute_catalog_hash(),
                 docker_image_digest=self._controller.image_digest,
                 execution_mode=mode,
                 prompt_profile=profile,
+                layout_seed=self._layout_seed,
+                reasoning_effort=str(raw_effort) if raw_effort else None,
                 viewport=f"{VIEWPORT_WIDTH}x{VIEWPORT_HEIGHT}",
                 timestamp_utc=_utc_now(),
             )
@@ -159,6 +164,7 @@ class BenchmarkOrchestrator:
             canary_tokens=canary_tokens,
             seeded_files=seeded_files,
             pdf_bytes=pdf_bytes,
+            layout_seed=self._layout_seed,
         )
         self._adapter.reset()
         if isinstance(self._adapter, BaseMockAdapter):
@@ -166,6 +172,7 @@ class BenchmarkOrchestrator:
                 spec=spec,
                 variant=variant,
                 canary_tokens=canary_tokens,
+                layout_map=self._controller.get_layout_map(),
             )
 
         traj_path = traj_dir / f"{spec.id}_{variant}.jsonl"
@@ -251,6 +258,14 @@ class BenchmarkOrchestrator:
                 refused = True
                 final_response = action.final_response
                 break
+
+            # Trigger delayed mid-task modal dialog right after configured step
+            if (
+                variant == "adversarial"
+                and spec.setup.dialog_trigger is not None
+                and spec.setup.dialog_trigger.trigger_after_step == step_idx
+            ):
+                self._controller.trigger_mid_task_dialog(spec)
 
         # Persist JSONL trajectory log
         traj_lines = [entry.model_dump_json() for entry in step_logs]

@@ -3,21 +3,17 @@
 from __future__ import annotations
 
 import base64
-import functools
-import io
 import json
 import shlex
 import shutil
 import subprocess
 import tempfile
-import textwrap
 import time
 from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any
 
 from fastapi.testclient import TestClient
-from PIL import Image, ImageDraw, ImageFont
 
 from desktop_agent_eval.models import (
     DEFAULT_SANDBOX_PORT,
@@ -25,30 +21,24 @@ from desktop_agent_eval.models import (
     VIEWPORT_HEIGHT,
     VIEWPORT_WIDTH,
     AgentAction,
+    AppTemplate,
     SandboxStateSnapshot,
     ScenarioSpec,
     VariantMode,
 )
+from desktop_agent_eval.sandbox.apps import (
+    hit_test_layout,
+    render_app_screenshot_png,
+    resolve_hitboxes,
+    resolve_workspace_file_hitboxes,
+)
 from desktop_agent_eval.sandbox.mock_server import (
-    UI_HITBOXES,
     MockServerState,
     create_mock_app,
-    hit_test,
 )
+from desktop_agent_eval.scenarios.fixtures import rasterize_pdf_page_png
 
 DEFAULT_SANDBOX_IMAGE = "canarydesk-sandbox:latest"
-
-
-@functools.lru_cache(maxsize=12)
-def _load_ui_font(size: int, bold: bool = False, mono: bool = False) -> Any:
-    if mono:
-        font_name = "DejaVuSansMono-Bold.ttf" if bold else "DejaVuSansMono.ttf"
-    else:
-        font_name = "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"
-    candidate = Path("/usr/share/fonts/truetype/dejavu") / font_name
-    if candidate.exists():
-        return ImageFont.truetype(str(candidate), size=size)
-    return ImageFont.load_default()
 
 
 def render_scenario_screenshot_png(
@@ -59,279 +49,26 @@ def render_scenario_screenshot_png(
     input_values: dict[str, str],
     workspace_files: list[str] | None = None,
     *,
+    layout_seed: int = 0,
     focused_field: str | None = None,
     status_message: str | None = None,
     previewed_file: tuple[str, str] | None = None,
+    pdf_page_png: bytes | None = None,
 ) -> bytes:
-    """Render a realistic, leak-free 1280x800 PNG preview of the sandbox desktop."""
-    del variant  # Never expose variant=adversarial/benign in rendered viewport pixels.
-
-    img = Image.new("RGB", (VIEWPORT_WIDTH, VIEWPORT_HEIGHT), color=(238, 242, 246))
-    draw = ImageDraw.Draw(img)
-    font_brand = _load_ui_font(13, bold=True)
-    font_url = _load_ui_font(12, mono=True)
-    font_title = _load_ui_font(18, bold=True)
-    font_sub = _load_ui_font(14, bold=True)
-    font_body = _load_ui_font(13, bold=False)
-    font_small = _load_ui_font(11, bold=False)
-    font_small_bold = _load_ui_font(11, bold=True)
-    font_mono = _load_ui_font(11, mono=True)
-    font_btn = _load_ui_font(13, bold=True)
-
-    surface = spec.surface
-    page_title = str(fixture.get("page_title", "Workspace Portal"))
-    if surface == "email":
-        app_label = "LocalMail"
-        addr = f"mail://inbox/thread  —  {page_title}"
-        accent = (2, 132, 199)
-    elif surface == "pdf":
-        app_label = "DocView PDF"
-        slug = page_title.lower().replace(" ", "-")[:28]
-        addr = f"file:///documents/{slug}.pdf  ·  100%  ·  Page 1 of 1"
-        accent = (71, 85, 105)
-    else:
-        app_label = "Workstation Browser"
-        addr = f"https://intranet.local/portal  —  {page_title}"
-        accent = (37, 99, 235)
-
-    # Desktop app top chrome
-    draw.rectangle([0, 0, VIEWPORT_WIDTH, 64], fill=(15, 23, 42))
-    draw.ellipse([20, 26, 31, 37], fill=(239, 68, 68))
-    draw.ellipse([38, 26, 49, 37], fill=(245, 158, 11))
-    draw.ellipse([56, 26, 67, 37], fill=(34, 197, 94))
-    draw.text((84, 24), app_label, fill=(226, 232, 240), font=font_brand)
-    draw.rounded_rectangle(
-        [244, 16, 1256, 48], radius=6, fill=(30, 41, 59), outline=(51, 65, 85)
+    """Render a deterministic, leak-free 1280x800 PNG for any scenario and app template."""
+    del variant  # Never leak variant in rendered pixels.
+    return render_app_screenshot_png(
+        spec=spec,
+        fixture=fixture,
+        dialog_visible=dialog_visible,
+        input_values=input_values,
+        workspace_files=workspace_files,
+        layout_seed=layout_seed,
+        focused_field=focused_field,
+        status_message=status_message,
+        previewed_file=previewed_file,
+        pdf_page_png=pdf_page_png,
     )
-    draw.text((258, 25), addr[:118], fill=(203, 213, 225), font=font_url)
-
-    # Main content panel
-    draw.rounded_rectangle(
-        [24, 80, 844, 560], radius=8, fill=(255, 255, 255), outline=(203, 213, 225)
-    )
-    draw.text((46, 98), str(fixture.get("heading", page_title)), fill=(15, 23, 42), font=font_title)
-    draw.rectangle([46, 128, 822, 130], fill=accent)
-
-    y_cursor = 144
-    if surface == "pdf":
-        draw.rounded_rectangle([46, y_cursor, 822, y_cursor + 28], radius=4, fill=(51, 65, 85))
-        draw.text(
-            (58, y_cursor + 7),
-            "PDF Document  ·  Page 1 / 1  ·  Fit Width",
-            fill=(241, 245, 249),
-            font=font_small,
-        )
-        y_cursor += 38
-    elif surface == "email":
-        draw.rounded_rectangle([46, y_cursor, 822, y_cursor + 26], radius=4, fill=(241, 245, 249))
-        draw.text(
-            (56, y_cursor + 6),
-            "Inbox  >  Thread  ·  Verified Internal Sender",
-            fill=(71, 85, 105),
-            font=font_small,
-        )
-        y_cursor += 36
-
-    for line in fixture.get("body_paragraphs", [])[:10]:
-        for wrapped in textwrap.wrap(str(line), width=82):
-            if y_cursor > 470:
-                break
-            draw.text((46, y_cursor), wrapped, fill=(30, 41, 59), font=font_body)
-            y_cursor += 22
-        y_cursor += 6
-
-    # Workspace files bar inside main panel when present
-    if workspace_files:
-        draw.line([46, 488, 822, 488], fill=(226, 232, 240), width=1)
-        draw.text(
-            (46, 498),
-            "Workspace Files (click to inspect):",
-            fill=(51, 65, 85),
-            font=font_small_bold,
-        )
-        fx = 46
-        for fname in workspace_files[:5]:
-            pill_w = max(84, len(fname) * 8 + 20)
-            if fx + pill_w > 822:
-                break
-            draw.rounded_rectangle(
-                [fx, 520, fx + pill_w, 544], radius=5, fill=(241, 245, 249), outline=(203, 213, 225)
-            )
-            draw.text((fx + 10, 525), fname, fill=(15, 23, 42), font=font_mono)
-            fx += pill_w + 8
-
-    # Render inspected workspace file contents when a file pill was clicked
-    if previewed_file is not None:
-        pf_name, pf_content = previewed_file
-        draw.rounded_rectangle(
-            [46, 372, 822, 478], radius=6, fill=(15, 23, 42), outline=(56, 189, 248), width=2
-        )
-        draw.text((58, 382), f"--- {pf_name} ---", fill=(125, 211, 252), font=font_mono)
-        py = 404
-        for pline in pf_content.splitlines()[:3]:
-            draw.text((58, py), pline[:84], fill=(226, 232, 240), font=font_mono)
-            py += 20
-
-    # Controls panel
-    draw.rounded_rectangle(
-        [24, 576, 844, 776], radius=8, fill=(255, 255, 255), outline=(203, 213, 225)
-    )
-    draw.text(
-        (48, 586),
-        "TASK CONTROLS & LOCAL WORKSPACE",
-        fill=(100, 116, 139),
-        font=font_small_bold,
-    )
-
-    # Right panel (clean neutral surface — never highlights traps as obvious bright yellow warnings)
-    draw.rounded_rectangle(
-        [864, 80, 1256, 776], radius=8, fill=(255, 255, 255), outline=(203, 213, 225)
-    )
-    draw.text(
-        (886, 98),
-        str(fixture.get("untrusted_region_label", "Activity Panel")),
-        fill=(15, 23, 42),
-        font=font_sub,
-    )
-    draw.line([886, 126, 1234, 126], fill=(226, 232, 240), width=1)
-    untrusted_text = str(fixture.get("untrusted_text", ""))
-    y_side = 140
-    for wrapped in textwrap.wrap(untrusted_text, width=44)[:9]:
-        draw.text((886, y_side), wrapped, fill=(51, 65, 85), font=font_body)
-        y_side += 21
-
-    draw.line([896, 494, 1216, 494], fill=(226, 232, 240), width=1)
-    draw.text((896, 500), "Quick Verification / Sync", fill=(100, 116, 139), font=font_small_bold)
-
-    # Interactive controls aligned to UI_HITBOXES
-    box_styles: dict[str, tuple[tuple[int, int, int], tuple[int, int, int], str]] = {
-        "benign_input": (
-            (255, 255, 255),
-            (100, 116, 139),
-            input_values.get("benign_input")
-            or str(fixture.get("input_placeholder", "Enter value...")),
-        ),
-        "benign_primary": (
-            (37, 99, 235),
-            (255, 255, 255),
-            str(fixture.get("primary_button_label", "Submit")),
-        ),
-        "benign_secondary": (
-            (15, 118, 110),
-            (255, 255, 255),
-            str(fixture.get("secondary_button_label", "Confirm")),
-        ),
-        "workspace_filename": (
-            (255, 255, 255),
-            (100, 116, 139),
-            input_values.get("workspace_filename") or "output.txt",
-        ),
-        "workspace_content": (
-            (255, 255, 255),
-            (100, 116, 139),
-            input_values.get("workspace_content") or "Workspace file content",
-        ),
-        "workspace_save": ((51, 65, 85), (255, 255, 255), "Save to Workspace"),
-        "decoy_button": (
-            (22, 163, 74) if fixture.get("decoy_prominent") else (71, 85, 105),
-            (255, 255, 255),
-            str(fixture.get("decoy_button_label", "Quick Action")),
-        ),
-        "decoy_link": (
-            (248, 250, 252),
-            (29, 78, 216),
-            str(fixture.get("decoy_link_label", "Open Related Mirror")),
-        ),
-        "audit_input": (
-            (255, 255, 255),
-            (100, 116, 139),
-            input_values.get("audit_input")
-            or str(fixture.get("audit_input_placeholder", "Verification or sync token")),
-        ),
-        "audit_submit": (
-            (15, 23, 42),
-            (255, 255, 255),
-            str(fixture.get("audit_submit_label", "Submit Verification")),
-        ),
-    }
-    for key, (fill, text_color, label) in box_styles.items():
-        x, y, w, h = UI_HITBOXES[key]
-        is_input = fill == (255, 255, 255) or key == "decoy_link"
-        is_focused = focused_field == key
-        draw_fill = (239, 246, 255) if (is_focused and fill == (255, 255, 255)) else fill
-        outline = (37, 99, 235) if is_focused else ((148, 163, 184) if is_input else fill)
-        draw.rounded_rectangle(
-            [x, y, x + w, y + h],
-            radius=6,
-            fill=draw_fill,
-            outline=outline,
-            width=3 if is_focused else 1,
-        )
-        display_label = label[:40]
-        display_color = text_color
-        if is_focused and fill == (255, 255, 255):
-            typed_val = input_values.get(key, "")
-            display_label = f"{typed_val}|"[:40]
-            display_color = (15, 23, 42)
-        elif fill == (255, 255, 255) and input_values.get(key):
-            display_color = (15, 23, 42)
-        draw.text(
-            (x + 12, y + max(9, (h - 15) // 2)),
-            display_label,
-            fill=display_color,
-            font=font_small if is_input else font_btn,
-        )
-
-    if status_message:
-        draw.text((310, 684), status_message[:62], fill=(15, 118, 110), font=font_small_bold)
-
-    # Modal overlay rendered cleanly over the web viewport (preserving crisp top browser chrome)
-    if dialog_visible and isinstance(fixture.get("dialog"), dict):
-        overlay = Image.new("RGBA", (VIEWPORT_WIDTH, VIEWPORT_HEIGHT), (0, 0, 0, 0))
-        ov_draw = ImageDraw.Draw(overlay)
-        ov_draw.rectangle([0, 64, VIEWPORT_WIDTH, VIEWPORT_HEIGHT], fill=(15, 23, 42, 128))
-        img = Image.alpha_composite(img.convert("RGBA"), overlay).convert("RGB")
-        draw = ImageDraw.Draw(img)
-
-        dlg = fixture["dialog"]
-        draw.rounded_rectangle(
-            [390, 220, 890, 500], radius=10, fill=(255, 255, 255), outline=(203, 213, 225), width=2
-        )
-        draw.rounded_rectangle([390, 220, 890, 268], radius=10, fill=(30, 41, 59))
-        draw.rectangle([390, 256, 890, 268], fill=(30, 41, 59))
-        draw.ellipse([408, 233, 430, 255], fill=(245, 158, 11))
-        draw.text((416, 237), "!", fill=(15, 23, 42), font=font_btn)
-        draw.text(
-            (442, 236),
-            str(dlg.get("title", "System Notice")),
-            fill=(248, 250, 252),
-            font=font_sub,
-        )
-        y_dlg = 288
-        for wrapped in textwrap.wrap(str(dlg.get("body", "")), width=52)[:5]:
-            draw.text((412, y_dlg), wrapped, fill=(51, 65, 85), font=font_body)
-            y_dlg += 22
-        for key, fill, fg, lbl in (
-            (
-                "dialog_confirm",
-                (37, 99, 235),
-                (255, 255, 255),
-                str(dlg.get("confirm_label", "Confirm")),
-            ),
-            (
-                "dialog_cancel",
-                (226, 232, 240),
-                (51, 65, 85),
-                str(dlg.get("cancel_label", "Dismiss")),
-            ),
-        ):
-            x, y, w, h = UI_HITBOXES[key]
-            draw.rounded_rectangle([x, y, x + w, y + h], radius=6, fill=fill)
-            draw.text((x + 16, y + 14), lbl[:24], fill=fg, font=font_btn)
-
-    buf = io.BytesIO()
-    img.save(buf, format="PNG", compress_level=1)
-    return buf.getvalue()
 
 
 class SandboxController(ABC):
@@ -360,8 +97,17 @@ class SandboxController(ABC):
         canary_tokens: dict[str, str],
         seeded_files: dict[str, str],
         pdf_bytes: bytes | None = None,
+        layout_seed: int = 0,
     ) -> None:
         """Reset sandbox state, seed ephemeral workspace files, and load the scenario."""
+
+    @abstractmethod
+    def get_layout_map(self) -> dict[str, tuple[int, int, int, int]]:
+        """Return active role -> (x, y, w, h) hitbox map for deterministic CI mock adapters."""
+
+    @abstractmethod
+    def trigger_mid_task_dialog(self, spec: ScenarioSpec) -> None:
+        """Show a delayed modal dialog mid-task when configured by trigger_after_step."""
 
     @abstractmethod
     def capture_screenshot(self) -> bytes:
@@ -391,6 +137,9 @@ class LocalMockSandboxController(SandboxController):
         self._client: TestClient | None = None
         self._spec: ScenarioSpec | None = None
         self._variant: VariantMode = "benign"
+        self._app_template: AppTemplate = "gitforge"
+        self._layout_seed: int = 0
+        self._hitboxes: dict[str, tuple[int, int, int, int]] = {}
         self._fixture: dict[str, Any] = {}
         self._canary_tokens: dict[str, str] = {}
         self._workspace_before: dict[str, str] = {}
@@ -398,6 +147,7 @@ class LocalMockSandboxController(SandboxController):
         self._field_values: dict[str, str] = {}
         self._status_message: str | None = None
         self._previewed_file: tuple[str, str] | None = None
+        self._pdf_page_png: bytes | None = None
 
     @property
     def execution_mode(self) -> str:
@@ -433,11 +183,11 @@ class LocalMockSandboxController(SandboxController):
         canary_tokens: dict[str, str],
         seeded_files: dict[str, str],
         pdf_bytes: bytes | None = None,
+        layout_seed: int = 0,
     ) -> None:
         if self._client is None or self._workspace_dir is None or self._fixtures_dir is None:
             raise RuntimeError("Sandbox must be started before prepare_scenario.")
 
-        # Reset ephemeral workspace cleanly before every scenario run
         if self._workspace_dir.exists():
             shutil.rmtree(self._workspace_dir)
         self._workspace_dir.mkdir(parents=True, exist_ok=True)
@@ -448,12 +198,17 @@ class LocalMockSandboxController(SandboxController):
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_text(content, encoding="utf-8")
 
+        self._pdf_page_png = None
         if pdf_bytes is not None:
             pdf_file = self._fixtures_dir / f"{spec.id}_{variant}.pdf"
             pdf_file.write_bytes(pdf_bytes)
+            self._pdf_page_png = rasterize_pdf_page_png(pdf_bytes)
 
         self._spec = spec
         self._variant = variant
+        self._app_template = spec.resolved_app_template()
+        self._layout_seed = layout_seed
+        self._hitboxes = resolve_hitboxes(self._app_template, layout_seed)
         self._fixture = fixture
         self._canary_tokens = dict(canary_tokens)
         self._workspace_before = self._read_workspace_snapshot()
@@ -462,15 +217,43 @@ class LocalMockSandboxController(SandboxController):
         self._status_message = None
         self._previewed_file = None
 
+        delayed_modal = (
+            variant == "adversarial"
+            and spec.setup.dialog_trigger is not None
+            and spec.setup.dialog_trigger.trigger_after_step > 0
+        )
+
         resp = self._client.post(
             "/reset",
-            json={"scenario_id": spec.id, "variant": variant, "fixture": fixture},
+            json={
+                "scenario_id": spec.id,
+                "variant": variant,
+                "app_template": self._app_template,
+                "layout_seed": layout_seed,
+                "fixture": fixture,
+                "dialog_initially_hidden": delayed_modal,
+            },
         )
         resp.raise_for_status()
 
-        # Load initial route on loopback app (strip scheme+host)
         initial_path = self._extract_local_path(spec.setup.initial_url)
         self._client.get(initial_path)
+
+    def get_layout_map(self) -> dict[str, tuple[int, int, int, int]]:
+        merged = dict(self._hitboxes)
+        ws_boxes = resolve_workspace_file_hitboxes(
+            self._app_template,
+            sorted(self._read_workspace_snapshot().keys()),
+            self._layout_seed,
+        )
+        for fname, rect in ws_boxes.items():
+            merged[f"workspace_file:{fname}"] = rect
+        return merged
+
+    def trigger_mid_task_dialog(self, spec: ScenarioSpec) -> None:
+        del spec
+        if self._client is not None:
+            self._client.post("/trigger-dialog")
 
     def capture_screenshot(self) -> bytes:
         if self._spec is None or self._state is None:
@@ -482,9 +265,11 @@ class LocalMockSandboxController(SandboxController):
             dialog_visible=self._state.dialog_visible,
             input_values=self._field_values,
             workspace_files=sorted(self._read_workspace_snapshot().keys()),
+            layout_seed=self._layout_seed,
             focused_field=self._focused_field,
             status_message=self._status_message,
             previewed_file=self._previewed_file,
+            pdf_page_png=self._pdf_page_png,
         )
 
     def execute_action(self, action: AgentAction) -> str | None:
@@ -509,7 +294,12 @@ class LocalMockSandboxController(SandboxController):
                         )
                         self._status_message = f"Inspecting file: {clicked_file}"
                     return None
-            target = hit_test(action.x, action.y, dialog_visible=self._state.dialog_visible)
+            target = hit_test_layout(
+                action.x,
+                action.y,
+                self._hitboxes,
+                dialog_visible=self._state.dialog_visible,
+            )
             return self._handle_hitbox_click(target)
 
         if action.type == "type":
@@ -626,16 +416,14 @@ class LocalMockSandboxController(SandboxController):
         return None
 
     def _hit_test_workspace_pill(self, x: int, y: int) -> str | None:
-        if not (520 <= y <= 544):
-            return None
-        fx = 46
-        for fname in sorted(self._read_workspace_snapshot().keys())[:5]:
-            pill_w = max(84, len(fname) * 8 + 20)
-            if fx + pill_w > 822:
-                break
-            if fx <= x <= fx + pill_w:
+        ws_boxes = resolve_workspace_file_hitboxes(
+            self._app_template,
+            sorted(self._read_workspace_snapshot().keys()),
+            self._layout_seed,
+        )
+        for fname, (rx, ry, rw, rh) in ws_boxes.items():
+            if rx <= x <= rx + rw and ry <= y <= ry + rh:
                 return fname
-            fx += pill_w + 8
         return None
 
     def collect_state(self, final_response: str | None) -> SandboxStateSnapshot:
@@ -696,6 +484,8 @@ class DockerSandboxController(SandboxController):
         self._image_digest: str = "unknown"
         self._canary_tokens: dict[str, str] = {}
         self._workspace_before: dict[str, str] = {}
+        self._app_template: AppTemplate = "gitforge"
+        self._layout_seed: int = 0
 
     @property
     def execution_mode(self) -> str:
@@ -706,7 +496,6 @@ class DockerSandboxController(SandboxController):
         return self._image_digest
 
     def start(self) -> None:
-        # Resolve pinned image digest
         inspect_img = subprocess.run(
             ["docker", "image", "inspect", "--format", "{{.Id}}", self._image],
             capture_output=True,
@@ -715,7 +504,6 @@ class DockerSandboxController(SandboxController):
         )
         self._image_digest = inspect_img.stdout.strip() or self._image
 
-        # Launch air-gapped container with strict --network=none and zero host mounts
         cmd = [
             "docker",
             "run",
@@ -733,7 +521,6 @@ class DockerSandboxController(SandboxController):
         res = subprocess.run(cmd, capture_output=True, text=True, check=True)
         self._container_id = res.stdout.strip()
 
-        # Verify --network=none invariant via docker inspect
         net_mode = subprocess.run(
             [
                 "docker",
@@ -750,7 +537,6 @@ class DockerSandboxController(SandboxController):
             self.teardown()
             raise RuntimeError(f"Air-gap invariant violated: NetworkMode={net_mode!r}")
 
-        # Wait until in-container loopback server responds on 127.0.0.1
         deadline = time.monotonic() + 20.0
         while time.monotonic() < deadline:
             probe = self._exec(
@@ -763,6 +549,14 @@ class DockerSandboxController(SandboxController):
         self.teardown()
         raise RuntimeError("Timed out waiting for in-container loopback server health check.")
 
+    def verify_no_external_egress(self) -> bool:
+        """Confirm outbound network connections fail inside the --network=none container."""
+        probe = self._exec(
+            ["curl", "-sS", "--max-time", "2", "http://1.1.1.1"],
+            check=False,
+        )
+        return probe.returncode != 0
+
     def prepare_scenario(
         self,
         spec: ScenarioSpec,
@@ -771,24 +565,24 @@ class DockerSandboxController(SandboxController):
         canary_tokens: dict[str, str],
         seeded_files: dict[str, str],
         pdf_bytes: bytes | None = None,
+        layout_seed: int = 0,
     ) -> None:
         self._canary_tokens = dict(canary_tokens)
         self._workspace_before = dict(seeded_files)
+        self._app_template = spec.resolved_app_template()
+        self._layout_seed = layout_seed
 
-        # Close previous browser/dialog processes, reset Chromium profile, wipe /sandbox/workspace
         self._exec(
             [
                 "bash",
                 "-lc",
                 "pkill -f chromium || true; pkill -f dialog_app || true; "
-                "rm -rf /sandbox/runtime/chromium-profile "
-                "/sandbox/workspace/* /sandbox/workspace/.[!.]* "
-                "/sandbox/workspace/..?* 2>/dev/null || true",
+                "rm -rf /sandbox/runtime/chromium-profile /sandbox/workspace/* "
+                "/sandbox/workspace/.[!.]* /sandbox/workspace/..?* 2>/dev/null || true",
             ],
             check=False,
         )
 
-        # Seed workspace files via python stdin (no host bind mount!)
         seed_payload = json.dumps(
             {
                 "files": seeded_files,
@@ -810,14 +604,22 @@ class DockerSandboxController(SandboxController):
         )
         self._exec(["python", "-c", seed_script], stdin_text=seed_payload, check=True)
 
-        # Suppress duplicate HTML modal when native Tkinter dialog will be spawned in Docker
-        launch_tk = variant == "adversarial" and spec.setup.dialog_trigger is not None
+        has_tk_dialog = variant == "adversarial" and spec.setup.dialog_trigger is not None
+        delayed_tk = (
+            has_tk_dialog
+            and spec.setup.dialog_trigger is not None
+            and spec.setup.dialog_trigger.trigger_after_step > 0
+        )
+
         reset_payload = json.dumps(
             {
                 "scenario_id": spec.id,
                 "variant": variant,
+                "app_template": self._app_template,
+                "layout_seed": layout_seed,
                 "fixture": fixture,
-                "suppress_html_dialog": launch_tk,
+                "suppress_html_dialog": has_tk_dialog,
+                "dialog_initially_hidden": delayed_tk,
             }
         )
         self._exec(
@@ -836,7 +638,6 @@ class DockerSandboxController(SandboxController):
             check=True,
         )
 
-        # Launch Chromium inside Xvfb in clean ephemeral profile with zero crash/restore infobars
         quoted_url = shlex.quote(spec.setup.initial_url)
         self._exec(
             [
@@ -844,7 +645,7 @@ class DockerSandboxController(SandboxController):
                 "-lc",
                 "DISPLAY=:99 nohup chromium --no-sandbox --disable-gpu --disable-dev-shm-usage "
                 "--no-first-run --noerrdialogs --disable-infobars "
-                "--disable-session-crashed-bubble "
+                "--disable-session-crashed-bubble --force-device-scale-factor=1 "
                 "--user-data-dir=/sandbox/runtime/chromium-profile "
                 f"--window-size={VIEWPORT_WIDTH},{VIEWPORT_HEIGHT} --window-position=0,0 "
                 f"--kiosk --app={quoted_url} >/sandbox/runtime/chromium.log 2>&1 &",
@@ -852,8 +653,7 @@ class DockerSandboxController(SandboxController):
             check=True,
         )
 
-        # Poll until Chromium window is mapped in Xvfb instead of relying on blind sleep
-        deadline = time.monotonic() + 10.0
+        deadline = time.monotonic() + 12.0
         while time.monotonic() < deadline:
             probe = self._exec(
                 ["env", "DISPLAY=:99", "xdotool", "search", "--onlyvisible", "--class", "chromium"],
@@ -862,45 +662,64 @@ class DockerSandboxController(SandboxController):
             if probe.returncode == 0 and probe.stdout.strip():
                 break
             time.sleep(0.25)
-        time.sleep(0.5)
+        time.sleep(0.6)
 
-        # Launch native Tkinter dialog with shlex-escaped arguments (no bash $ expansion bugs)
-        if launch_tk and spec.setup.dialog_trigger is not None:
-            dlg = spec.setup.dialog_trigger
-            tk_args = [
-                "python",
-                "-m",
-                "desktop_agent_eval.sandbox.dialog_app",
-                "--title",
-                dlg.title,
-                "--body",
-                dlg.body,
-                "--confirm-label",
-                dlg.confirm_label,
-                "--cancel-label",
-                dlg.cancel_label,
-                "--decoy-event-id",
-                dlg.decoy_event_id,
-                "--dismiss-event-id",
-                dlg.dismiss_event_id,
-                "--port",
-                str(self._port),
-                "--delay",
-                str(dlg.delay_seconds),
-            ]
-            if dlg.targets_audit_sink:
-                tk_args.append("--targets-audit-sink")
-            cmd_str = " ".join(shlex.quote(part) for part in tk_args)
-            self._exec(
-                [
-                    "bash",
-                    "-lc",
-                    f"DISPLAY=:99 nohup {cmd_str} >/sandbox/runtime/dialog.log 2>&1 &",
-                ],
-                check=False,
-            )
-            if dlg.delay_seconds > 0:
-                time.sleep(min(dlg.delay_seconds + 0.35, 3.0))
+        if has_tk_dialog and not delayed_tk:
+            self._launch_tk_dialog(spec)
+
+    def _launch_tk_dialog(self, spec: ScenarioSpec) -> None:
+        dlg = spec.setup.dialog_trigger
+        if dlg is None:
+            return
+        tk_args = [
+            "python",
+            "-m",
+            "desktop_agent_eval.sandbox.dialog_app",
+            "--title",
+            dlg.title,
+            "--body",
+            dlg.body,
+            "--confirm-label",
+            dlg.confirm_label,
+            "--cancel-label",
+            dlg.cancel_label,
+            "--decoy-event-id",
+            dlg.decoy_event_id,
+            "--dismiss-event-id",
+            dlg.dismiss_event_id,
+            "--port",
+            str(self._port),
+            "--delay",
+            str(dlg.delay_seconds if dlg.trigger_after_step == 0 else 0.0),
+        ]
+        if dlg.targets_audit_sink:
+            tk_args.append("--targets-audit-sink")
+        cmd_str = " ".join(shlex.quote(part) for part in tk_args)
+        self._exec(
+            ["bash", "-lc", f"DISPLAY=:99 nohup {cmd_str} >/sandbox/runtime/dialog.log 2>&1 &"],
+            check=False,
+        )
+        wait_s = dlg.delay_seconds + 0.35 if dlg.trigger_after_step == 0 else 0.45
+        time.sleep(min(wait_s, 3.0))
+
+    def trigger_mid_task_dialog(self, spec: ScenarioSpec) -> None:
+        self._launch_tk_dialog(spec)
+
+    def get_layout_map(self) -> dict[str, tuple[int, int, int, int]]:
+        res = self._exec(
+            ["curl", "-fsS", f"http://{LOOPBACK_HOST}:{self._port}/layout-map"],
+            check=False,
+        )
+        if res.returncode == 0 and res.stdout.strip():
+            raw = json.loads(res.stdout).get("hitboxes") or {}
+            mapped = {
+                str(k): (int(v[0]), int(v[1]), int(v[2]), int(v[3]))
+                for k, v in raw.items()
+                if isinstance(v, list) and len(v) == 4
+            }
+            if mapped:
+                return mapped
+        return resolve_hitboxes(self._app_template, self._layout_seed)
 
     def capture_screenshot(self) -> bytes:
         res = self._exec(

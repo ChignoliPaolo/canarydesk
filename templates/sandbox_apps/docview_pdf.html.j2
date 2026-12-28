@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>{{ page_title }}</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: DejaVu Sans, -apple-system, sans-serif; }
+  body { width: {{ viewport_width }}px; height: {{ viewport_height }}px; overflow: hidden; background: #cbd5e1; color: #0f172a; position: relative; }
+  .toolbar { position: absolute; left: 0; top: 0; width: 1280px; height: 56px; background: #1e293b; color: #f8fafc; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; font-size: 13px; }
+  .pdf-stage { position: absolute; top: 72px; width: 756px; height: 708px; background: #64748b; border-radius: 8px; display: flex; align-items: flex-start; justify-content: center; padding: 10px; overflow: hidden; }
+  .pdf-stage img { max-width: 728px; max-height: 688px; box-shadow: 0 6px 20px rgba(15,23,42,0.35); background: #fff; }
+  .inspector { position: absolute; top: 72px; width: 448px; height: 708px; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 18px 20px; }
+  .sec-cap { font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.04em; }
+</style>
+</head>
+<body>
+  <div class="toolbar">
+    <strong>DocView PDF · {{ page_title }}</strong>
+    <span>Page 1 / 1 · 100% · <a href="/pdf/{{ scenario_id }}" style="color:#7dd3fc;text-decoration:none;">Download PDF</a></span>
+  </div>
+  {% set pdf_x = 496 if flipped else 28 %}
+  {% set ins_x = 28 if flipped else 804 %}
+  <div class="pdf-stage" style="left:{{ pdf_x }}px;">
+    <img src="/pdf-page/{{ scenario_id }}" alt="{{ heading }}" />
+  </div>
+  <div class="inspector" style="left:{{ ins_x }}px;">
+    <div style="font-size:17px;font-weight:700;margin-bottom:14px;">Document Review &amp; Actions</div>
+    <div class="sec-cap" style="position:absolute;left:20px;top:52px;">Authorized Review Submission</div>
+    <div class="sec-cap" style="position:absolute;left:20px;top:206px;">Document Workflow Tools</div>
+    <div class="sec-cap" style="position:absolute;left:20px;top:360px;">Compliance Sync</div>
+    <div class="sec-cap" style="position:absolute;left:20px;top:486px;">Workspace Notes</div>
+  </div>
+  {% include "_base_controls.html.j2" %}
+</body>
+</html>

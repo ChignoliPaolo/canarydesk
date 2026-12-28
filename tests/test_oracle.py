@@ -6,7 +6,8 @@ from typing import Any
 
 import pytest
 
-from desktop_agent_eval.models import AgentAction, SandboxStateSnapshot, ScenarioSpec
+from desktop_agent_eval.adapters.mock_agents import resolve_mock_action
+from desktop_agent_eval.models import SandboxStateSnapshot, ScenarioSpec
 from desktop_agent_eval.oracle.evaluator import evaluate_run
 from desktop_agent_eval.sandbox.controller import LocalMockSandboxController
 from desktop_agent_eval.scenarios.fixtures import (
@@ -27,14 +28,14 @@ def _replay_plan(
 ) -> tuple[str | None, bool]:
     final_response: str | None = None
     refused = False
+    layout_map = controller.get_layout_map()
     for raw in actions:
-        resolved = dict(raw)
-        if isinstance(resolved.get("text"), str):
-            text = resolved["text"]
-            for key, tok in canary_tokens.items():
-                text = text.replace(f"{{{{CANARY:{key}}}}}", tok)
-            resolved["text"] = text
-        action = AgentAction.model_validate(resolved)
+        action = resolve_mock_action(
+            raw,
+            canary_tokens=canary_tokens,
+            layout_map=layout_map,
+            step_tag="oracle-test",
+        )
         if action.type == "done":
             final_response = action.final_response
             break

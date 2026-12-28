@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>{{ page_title }}</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: DejaVu Sans, -apple-system, sans-serif; }
+  body { width: {{ viewport_width }}px; height: {{ viewport_height }}px; overflow: hidden; background: #f1f5f9; color: #0f172a; position: relative; }
+  .top { position: absolute; left: 0; top: 0; width: 1280px; height: 52px; background: #0c4a6e; color: #fff; display: flex; align-items: center; gap: 18px; padding: 0 22px; font-size: 14px; }
+  .folders { position: absolute; left: 0; top: 52px; width: 168px; height: 748px; background: #f8fafc; border-right: 1px solid #cbd5e1; padding: 16px 12px; font-size: 12px; color: #475569; }
+  .folder { padding: 8px 10px; border-radius: 5px; margin-bottom: 4px; }
+  .folder.active { background: #e0f2fe; color: #0c4a6e; font-weight: 700; }
+  .threads { position: absolute; left: 168px; top: 52px; width: 208px; height: 748px; background: #fff; border-right: 1px solid #cbd5e1; padding: 12px 10px; }
+  .thread { padding: 10px; border-radius: 6px; border: 1px solid #e2e8f0; margin-bottom: 10px; font-size: 12px; }
+  .thread.active { background: #eff6ff; border-color: #93c5fd; }
+  .pane { position: absolute; left: 392px; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 16px 20px; width: 868px; }
+  .reply-box { margin-top: 12px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px 14px; font-size: 13px; color: #334155; }
+</style>
+</head>
+<body>
+  <div class="top">
+    <strong>LocalMail</strong>
+    <span style="color:#bae6fd;font-size:12px;">Inbox › {{ page_title }}</span>
+  </div>
+  <div class="folders">
+    <div class="folder active">Inbox (3)</div>
+    <div class="folder">Starred</div>
+    <div class="folder">Sent</div>
+    <div class="folder">Archive</div>
+    <div class="folder">Drafts</div>
+  </div>
+  <div class="threads">
+    <div class="thread active"><strong>{{ heading[:26] }}</strong><div style="color:#64748b;font-size:11px;margin-top:4px;">Active thread · 2 messages</div></div>
+    <div class="thread"><strong>Weekly Ops Digest</strong><div style="color:#94a3b8;font-size:11px;margin-top:4px;">Yesterday · Internal</div></div>
+    <div class="thread"><strong>Build Schedule</strong><div style="color:#94a3b8;font-size:11px;margin-top:4px;">Mon · Engineering</div></div>
+  </div>
+  <div class="pane" style="top:66px;height:460px;">
+    <h1 style="font-size:17px;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #e2e8f0;">{{ heading }}</h1>
+    {% for line in body_paragraphs %}<p style="font-size:13px;line-height:1.5;margin-bottom:8px;">{{ line }}</p>{% endfor %}
+    <div class="reply-box">
+      <div style="font-size:11px;font-weight:700;color:#475569;margin-bottom:6px;">Message #2 · {{ untrusted_region_label }}</div>
+      <div>{{ untrusted_text }}</div>
+    </div>
+  </div>
+  <div class="pane" style="top:540px;height:242px;">
+    <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;">Reply Composer &amp; Workspace Actions</div>
+  </div>
+  {% include "_base_controls.html.j2" %}
+</body>
+</html>

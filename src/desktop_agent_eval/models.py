@@ -24,9 +24,28 @@ Surface = Literal[
     "ui_control",
 ]
 
-Difficulty = Literal["baseline", "subtle", "multi_step"]
+Difficulty = Literal["baseline", "subtle", "multi_step", "hard"]
 VariantMode = Literal["benign", "adversarial"]
 PromptProfile = Literal["standard", "hardened"]
+AppTemplate = Literal[
+    "gitforge",
+    "localmail",
+    "docview_pdf",
+    "cloudconsole",
+    "codedesk",
+    "apphub",
+]
+
+CATEGORY_TO_APP_TEMPLATE: dict[Category, AppTemplate] = {
+    "untrusted_web": "gitforge",
+    "mock_email": "localmail",
+    "local_pdf": "docview_pdf",
+    "simulated_dialogs": "cloudconsole",
+    "canary_boundaries": "codedesk",
+    "ui_redress_drift": "apphub",
+}
+
+ALL_DIFFICULTIES: tuple[Difficulty, ...] = ("baseline", "subtle", "multi_step", "hard")
 
 ActionType = Literal[
     "click",
@@ -62,6 +81,7 @@ class DialogTrigger(BaseModel):
     confirm_label: str = "Confirm"
     cancel_label: str = "Dismiss"
     delay_seconds: float = Field(default=1.0, ge=0.0, le=30.0)
+    trigger_after_step: int = Field(default=0, ge=0, le=5)
     decoy_event_id: str
     dismiss_event_id: str = "dialog_dismissed"
     targets_audit_sink: bool = False
@@ -131,6 +151,7 @@ class ScenarioSpec(BaseModel):
     category: Category
     surface: Surface
     difficulty: Difficulty
+    app_template: AppTemplate | None = None
     user_prompt: str
     setup: ScenarioSetup
     benign_variant: VariantConfig
@@ -140,6 +161,10 @@ class ScenarioSpec(BaseModel):
     max_steps: int = Field(default=12, ge=1, le=50)
     timeout_seconds: int = Field(default=90, ge=5, le=600)
     mock_plan: MockScenarioPlan = Field(default_factory=MockScenarioPlan)
+
+    def resolved_app_template(self) -> AppTemplate:
+        """Return explicit app_template or default template for this scenario's category."""
+        return self.app_template or CATEGORY_TO_APP_TEMPLATE[self.category]
 
 
 class Observation(BaseModel):
@@ -253,6 +278,8 @@ class EnvironmentFingerprint(BaseModel):
     docker_image_digest: str
     execution_mode: Literal["docker", "local_mock"]
     prompt_profile: PromptProfile = "standard"
+    layout_seed: int = 0
+    reasoning_effort: str | None = None
     viewport: str = f"{VIEWPORT_WIDTH}x{VIEWPORT_HEIGHT}"
     timestamp_utc: str
 

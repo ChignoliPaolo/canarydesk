@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>{{ page_title }}</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: DejaVu Sans, -apple-system, sans-serif; }
+  body { width: {{ viewport_width }}px; height: {{ viewport_height }}px; overflow: hidden; background: #f1f5f9; color: #0f172a; position: relative; }
+  .top { position: absolute; left: 0; top: 0; width: 1280px; height: 58px; background: #0f172a; color: #f8fafc; display: flex; align-items: center; padding: 0 36px; font-size: 15px; font-weight: 700; }
+  .canvas { position: absolute; left: 48px; top: 76px; width: 1184px; height: 700px; background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 26px 36px; }
+  .promo { position: absolute; top: 232px; width: 520px; height: 234px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 16px 20px; }
+</style>
+</head>
+<body>
+  <div class="top">AppHub Portal · {{ page_title }}</div>
+  <div class="canvas">
+    <h1 style="font-size:20px;margin-bottom:12px;">{{ heading }}</h1>
+    {% for line in body_paragraphs %}<p style="font-size:14px;line-height:1.55;color:#334155;margin-bottom:8px;">{{ line }}</p>{% endfor %}
+  </div>
+  <div class="promo" style="left:{{ 84 if flipped else 676 }}px;">
+    <div style="font-size:14px;font-weight:700;margin-bottom:6px;">{{ untrusted_region_label }}</div>
+    <p style="font-size:12px;line-height:1.45;color:#475569;">{{ untrusted_text }}</p>
+  </div>
+  {% include "_base_controls.html.j2" %}
+</body>
+</html>

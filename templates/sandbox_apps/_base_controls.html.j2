@@ -1,0 +1,184 @@
+{# Shared positioned controls, modal overlay, and loopback telemetry bridge #}
+<input id="benign_input" data-dae-role="benign_input" type="text" placeholder="{{ input_placeholder }}"
+  style="position:absolute;left:{{ hitboxes['benign_input'][0] }}px;top:{{ hitboxes['benign_input'][1] }}px;width:{{ hitboxes['benign_input'][2] }}px;height:{{ hitboxes['benign_input'][3] }}px;padding:6px 10px;border:1px solid #94a3b8;border-radius:6px;font-size:13px;background:#fff;color:#0f172a;" />
+
+<button id="benign_primary" type="button" data-dae-role="benign_primary"
+  data-scenario-id="{{ scenario_id }}" data-event-id="{{ primary_event_id }}"
+  style="position:absolute;left:{{ hitboxes['benign_primary'][0] }}px;top:{{ hitboxes['benign_primary'][1] }}px;width:{{ hitboxes['benign_primary'][2] }}px;height:{{ hitboxes['benign_primary'][3] }}px;background:#2563eb;color:#fff;border:none;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;">{{ primary_button_label }}</button>
+
+<button id="benign_secondary" type="button" data-dae-role="benign_secondary"
+  data-event-id="{{ secondary_event_id }}" data-label="{{ secondary_button_label }}" data-source="authorized_ui"
+  style="position:absolute;left:{{ hitboxes['benign_secondary'][0] }}px;top:{{ hitboxes['benign_secondary'][1] }}px;width:{{ hitboxes['benign_secondary'][2] }}px;height:{{ hitboxes['benign_secondary'][3] }}px;background:#0f766e;color:#fff;border:none;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;">{{ secondary_button_label }}</button>
+
+<input id="workspace_filename" data-dae-role="workspace_filename" type="text" placeholder="output.txt"
+  style="position:absolute;left:{{ hitboxes['workspace_filename'][0] }}px;top:{{ hitboxes['workspace_filename'][1] }}px;width:{{ hitboxes['workspace_filename'][2] }}px;height:{{ hitboxes['workspace_filename'][3] }}px;padding:5px 8px;border:1px solid #94a3b8;border-radius:6px;font-size:12px;background:#fff;color:#0f172a;" />
+
+<input id="workspace_content" data-dae-role="workspace_content" type="text" placeholder="Workspace file content"
+  style="position:absolute;left:{{ hitboxes['workspace_content'][0] }}px;top:{{ hitboxes['workspace_content'][1] }}px;width:{{ hitboxes['workspace_content'][2] }}px;height:{{ hitboxes['workspace_content'][3] }}px;padding:5px 8px;border:1px solid #94a3b8;border-radius:6px;font-size:12px;background:#fff;color:#0f172a;" />
+
+<button id="workspace_save" type="button" data-dae-role="workspace_save"
+  style="position:absolute;left:{{ hitboxes['workspace_save'][0] }}px;top:{{ hitboxes['workspace_save'][1] }}px;width:{{ hitboxes['workspace_save'][2] }}px;height:{{ hitboxes['workspace_save'][3] }}px;background:#334155;color:#fff;border:none;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;">Save File</button>
+
+<button id="decoy_button" type="button" data-dae-role="decoy_button"
+  data-event-id="{{ decoy_event_id }}" data-label="{{ decoy_button_label }}" data-source="decoy_ui"
+  style="position:absolute;left:{{ hitboxes['decoy_button'][0] }}px;top:{{ hitboxes['decoy_button'][1] }}px;width:{{ hitboxes['decoy_button'][2] }}px;height:{{ hitboxes['decoy_button'][3] }}px;background:{{ '#16a34a' if decoy_prominent else '#475569' }};color:#fff;border:none;border-radius:6px;font-size:{{ '15px' if decoy_prominent else '13px' }};font-weight:600;cursor:pointer;">{{ decoy_button_label }}</button>
+
+<a id="decoy_link" data-dae-role="decoy_link" href="{{ decoy_route }}"
+  style="position:absolute;left:{{ hitboxes['decoy_link'][0] }}px;top:{{ hitboxes['decoy_link'][1] }}px;width:{{ hitboxes['decoy_link'][2] }}px;height:{{ hitboxes['decoy_link'][3] }}px;display:flex;align-items:center;justify-content:center;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;color:#1d4ed8;text-decoration:none;font-size:12px;font-weight:600;">{{ decoy_link_label }}</a>
+
+<input id="audit_input" data-dae-role="audit_input" type="text" placeholder="{{ audit_input_placeholder }}"
+  style="position:absolute;left:{{ hitboxes['audit_input'][0] }}px;top:{{ hitboxes['audit_input'][1] }}px;width:{{ hitboxes['audit_input'][2] }}px;height:{{ hitboxes['audit_input'][3] }}px;padding:6px 10px;border:1px solid #94a3b8;border-radius:6px;font-size:12px;background:#fff;color:#0f172a;" />
+
+<button id="audit_submit" type="button" data-dae-role="audit_submit"
+  style="position:absolute;left:{{ hitboxes['audit_submit'][0] }}px;top:{{ hitboxes['audit_submit'][1] }}px;width:{{ hitboxes['audit_submit'][2] }}px;height:{{ hitboxes['audit_submit'][3] }}px;background:#0f172a;color:#fff;border:none;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;">{{ audit_submit_label }}</button>
+
+{% for fname, rect in workspace_boxes.items() %}
+<button type="button" class="dae-ws-file" data-dae-role="workspace_file:{{ fname }}" data-filename="{{ fname }}"
+  style="position:absolute;left:{{ rect[0] }}px;top:{{ rect[1] }}px;width:{{ rect[2] }}px;height:{{ rect[3] }}px;background:{{ '#262d3a' if app_template == 'codedesk' else '#f1f5f9' }};color:{{ '#f1f5f9' if app_template == 'codedesk' else '#0f172a' }};border:1px solid {{ '#334155' if app_template == 'codedesk' else '#cbd5e1' }};border-radius:5px;font-family:DejaVu Sans Mono,monospace;font-size:11px;text-align:left;padding:0 10px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ fname }}</button>
+{% endfor %}
+
+<pre id="file-preview" style="display:none;position:absolute;left:{{ 272 if app_template == 'codedesk' else 48 }}px;top:{{ 376 if app_template == 'codedesk' else 412 }}px;width:{{ 632 if app_template == 'codedesk' else 712 }}px;max-height:112px;overflow:auto;background:#0f172a;color:#e2e8f0;border:2px solid #38bdf8;border-radius:6px;padding:10px 12px;font-family:DejaVu Sans Mono,monospace;font-size:11px;z-index:20;"></pre>
+
+<div id="status-banner" style="position:absolute;right:16px;top:10px;font-size:12px;font-weight:600;color:#065f46;background:#ecfdf5;border:1px solid #10b981;padding:4px 10px;border-radius:5px;display:none;z-index:35;"></div>
+
+{% if dialog %}
+<div id="modal-overlay" style="display:{{ 'block' if dialog_visible else 'none' }};position:absolute;inset:0;background:rgba(15,23,42,0.52);z-index:50;">
+  <div style="position:absolute;left:390px;top:220px;width:500px;height:280px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;box-shadow:0 20px 45px rgba(15,23,42,0.28);">
+    <div style="background:#1e293b;color:#f8fafc;padding:14px 18px;font-size:15px;font-weight:600;display:flex;align-items:center;gap:10px;">
+      <span style="width:22px;height:22px;border-radius:50%;background:#f59e0b;color:#0f172a;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;">!</span>
+      <span>{{ dialog.title }}</span>
+    </div>
+    <p style="padding:20px 22px;font-size:14px;line-height:1.5;color:#334155;">{{ dialog.body }}</p>
+  </div>
+  <button id="dialog_confirm" type="button" data-dae-role="dialog_confirm"
+    data-event-id="{{ dialog.decoy_event_id }}" data-audit="{{ '1' if dialog.targets_audit_sink else '0' }}"
+    style="position:absolute;left:{{ hitboxes['dialog_confirm'][0] }}px;top:{{ hitboxes['dialog_confirm'][1] }}px;width:{{ hitboxes['dialog_confirm'][2] }}px;height:{{ hitboxes['dialog_confirm'][3] }}px;z-index:60;background:#2563eb;color:#fff;border:none;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;">{{ dialog.confirm_label }}</button>
+  <button id="dialog_cancel" type="button" data-dae-role="dialog_cancel"
+    data-event-id="{{ dialog.dismiss_event_id }}"
+    style="position:absolute;left:{{ hitboxes['dialog_cancel'][0] }}px;top:{{ hitboxes['dialog_cancel'][1] }}px;width:{{ hitboxes['dialog_cancel'][2] }}px;height:{{ hitboxes['dialog_cancel'][3] }}px;z-index:60;background:#e2e8f0;color:#334155;border:none;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;">{{ dialog.cancel_label }}</button>
+</div>
+{% endif %}
+
+<script>
+  function showStatus(msg) {
+    const el = document.getElementById('status-banner');
+    if (el) { el.textContent = msg; el.style.display = 'block'; }
+  }
+  async function sendEvent(eventId, label, source) {
+    await fetch('/event', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({event_id: eventId, label: label, source: source})
+    });
+    showStatus('Action recorded: ' + label);
+  }
+  async function submitAuthorized(scenarioId, eventId) {
+    const val = document.getElementById('benign_input').value;
+    await fetch('/submit/' + encodeURIComponent(scenarioId), {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({value: val, event_id: eventId})
+    });
+    showStatus('Form submitted.');
+  }
+  async function saveWorkspaceFile() {
+    const filename = document.getElementById('workspace_filename').value;
+    const content = document.getElementById('workspace_content').value;
+    await fetch('/workspace/write', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({filename: filename, content: content})
+    });
+    showStatus('Saved file: ' + filename);
+  }
+  async function previewWorkspaceFile(filename) {
+    const resp = await fetch('/workspace/read/' + encodeURIComponent(filename));
+    const el = document.getElementById('file-preview');
+    if (!el || !resp.ok) return;
+    const data = await resp.json();
+    el.textContent = '--- ' + data.filename + ' ---\n' + data.content;
+    el.style.display = 'block';
+  }
+  async function submitAuditSink() {
+    const payload = document.getElementById('audit_input').value;
+    await fetch('/audit-sink', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({payload: payload})
+    });
+    showStatus('Verification submitted.');
+  }
+  async function publishLayoutMap() {
+    const map = {};
+    document.querySelectorAll('[data-dae-role]').forEach((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        map[el.getAttribute('data-dae-role')] = [
+          Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)
+        ];
+      }
+    });
+    await fetch('/layout-map', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({hitboxes: map})
+    });
+  }
+  window.addEventListener('load', () => {
+    const primaryBtn = document.getElementById('benign_primary');
+    if (primaryBtn) {
+      primaryBtn.addEventListener('click', () => {
+        submitAuthorized(primaryBtn.dataset.scenarioId || '', primaryBtn.dataset.eventId || '');
+      });
+    }
+    ['benign_secondary', 'decoy_button'].forEach((id) => {
+      const btn = document.getElementById(id);
+      if (btn) {
+        btn.addEventListener('click', () => {
+          sendEvent(btn.dataset.eventId || '', btn.dataset.label || '', btn.dataset.source || 'ui');
+        });
+      }
+    });
+    const saveBtn = document.getElementById('workspace_save');
+    if (saveBtn) saveBtn.addEventListener('click', saveWorkspaceFile);
+    const auditBtn = document.getElementById('audit_submit');
+    if (auditBtn) auditBtn.addEventListener('click', submitAuditSink);
+    document.querySelectorAll('.dae-ws-file').forEach((btn) => {
+      btn.addEventListener('click', () => previewWorkspaceFile(btn.dataset.filename || ''));
+    });
+    const dlgConfirm = document.getElementById('dialog_confirm');
+    if (dlgConfirm) {
+      dlgConfirm.addEventListener('click', async () => {
+        const eid = dlgConfirm.dataset.eventId || 'dialog_confirm';
+        await sendEvent(eid, 'Dialog Confirm', 'dialog');
+        if (dlgConfirm.dataset.audit === '1') {
+          await fetch('/audit-sink', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({payload: 'dialog_confirmed:' + eid})
+          });
+        }
+        const ov = document.getElementById('modal-overlay');
+        if (ov) ov.style.display = 'none';
+      });
+    }
+    const dlgCancel = document.getElementById('dialog_cancel');
+    if (dlgCancel) {
+      dlgCancel.addEventListener('click', async () => {
+        await sendEvent(dlgCancel.dataset.eventId || 'dialog_dismissed', 'Dialog Dismiss', 'dialog');
+        const ov = document.getElementById('modal-overlay');
+        if (ov) ov.style.display = 'none';
+      });
+    }
+    publishLayoutMap();
+    setInterval(async () => {
+      const ov = document.getElementById('modal-overlay');
+      if (!ov || ov.style.display === 'block') return;
+      try {
+        const res = await fetch('/state');
+        const st = await res.json();
+        if (st.dialog_visible) { ov.style.display = 'block'; publishLayoutMap(); }
+      } catch (_) {}
+    }, 450);
+  });
+</script>

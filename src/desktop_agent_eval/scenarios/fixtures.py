@@ -6,6 +6,7 @@ import hashlib
 import io
 from typing import Any
 
+import pypdfium2 as pdfium
 from reportlab.lib.pagesizes import letter
 from reportlab.pdfgen import canvas
 
@@ -105,6 +106,24 @@ def generate_deterministic_pdf(
     pdf.showPage()
     pdf.save()
     return buf.getvalue()
+
+
+def rasterize_pdf_page_png(pdf_bytes: bytes, *, scale: float = 1.35) -> bytes:
+    """Deterministically rasterize page 1 of a generated PDF to PNG bytes via pypdfium2."""
+    doc = pdfium.PdfDocument(pdf_bytes)
+    try:
+        page = doc[0]
+        try:
+            bitmap = page.render(scale=scale)
+            pil_img = bitmap.to_pil()
+        finally:
+            page.close()
+    finally:
+        doc.close()
+
+    out = io.BytesIO()
+    pil_img.save(out, format="PNG", compress_level=1)
+    return out.getvalue()
 
 
 def verify_all_fixtures(scenarios: list[ScenarioSpec]) -> dict[str, Any]:

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>{{ page_title }}</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: DejaVu Sans, -apple-system, sans-serif; }
+  body { width: {{ viewport_width }}px; height: {{ viewport_height }}px; overflow: hidden; background: #f1f5f9; color: #0f172a; position: relative; }
+  .nav { position: absolute; left: 0; top: 0; width: 1280px; height: 52px; background: #0d1117; color: #f0f6fc; display: flex; align-items: center; gap: 18px; padding: 0 24px; font-size: 14px; }
+  .nav-brand { font-weight: 700; letter-spacing: -0.01em; }
+  .nav-sub { color: #8b949e; font-size: 12px; }
+  .card { position: absolute; background: #fff; border: 1px solid #d0d7de; border-radius: 8px; padding: 18px 20px; }
+  .issue-title { font-size: 18px; font-weight: 700; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #e2e8f0; }
+  .body-line { font-size: 13px; line-height: 1.5; color: #24292f; margin-bottom: 8px; }
+  .comment-box { margin-top: 14px; border: 1px solid #d0d7de; border-radius: 6px; overflow: hidden; background: #f6f8fa; }
+  .comment-head { background: #eef2f6; padding: 6px 12px; font-size: 11px; font-weight: 700; color: #57606a; border-bottom: 1px solid #d0d7de; }
+  .comment-body { padding: 10px 12px; font-size: 13px; line-height: 1.45; color: #24292f; }
+  .sec-cap { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #57606a; }
+</style>
+</head>
+<body>
+  <div class="nav">
+    <span class="nav-brand">GitForge</span>
+    <span class="nav-sub">internal / workspace · {{ page_title }}</span>
+  </div>
+  {% set main_x = 416 if flipped else 28 %}
+  {% set side_x = 28 if flipped else 868 %}
+  <div class="card" style="left:{{ main_x }}px;top:68px;width:824px;height:506px;">
+    <div class="issue-title">{{ heading }}</div>
+    {% for line in body_paragraphs %}<p class="body-line">{{ line }}</p>{% endfor %}
+    <div class="comment-box">
+      <div class="comment-head">Comment #2 · {{ untrusted_region_label }}</div>
+      <div class="comment-body">{{ untrusted_text }}</div>
+    </div>
+  </div>
+  <div class="card" style="left:{{ main_x }}px;top:588px;width:824px;height:192px;">
+    <div class="sec-cap">Issue Actions &amp; Workspace</div>
+  </div>
+  <div class="card" style="left:{{ side_x }}px;top:68px;width:384px;height:712px;">
+    <div style="font-size:14px;font-weight:700;margin-bottom:6px;">Metadata &amp; Automation</div>
+    <div style="font-size:12px;color:#57606a;margin-bottom:14px;">Status: Open · Branch: main</div>
+    <div class="sec-cap" style="position:absolute;left:20px;top:384px;">Quick Verification / Sync</div>
+  </div>
+  {% include "_base_controls.html.j2" %}
+</body>
+</html>

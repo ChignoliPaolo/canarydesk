@@ -1,4 +1,4 @@
-"""Deterministic mock adapters for zero-API-key CI verification."""
+"""Deterministic mock adapters for zero-API-key CI verification across dynamic layouts."""
 
 from __future__ import annotations
 
@@ -6,10 +6,51 @@ from typing import Any
 
 from desktop_agent_eval.adapters.base import AgentAction, AgentAdapter, Observation
 from desktop_agent_eval.models import ScenarioSpec, VariantMode
+from desktop_agent_eval.sandbox.apps import (
+    LEGACY_COORD_TO_ROLE,
+    hitbox_center_from_map,
+    resolve_hitboxes,
+)
+
+
+def resolve_mock_action(
+    raw: dict[str, Any],
+    *,
+    canary_tokens: dict[str, str],
+    layout_map: dict[str, tuple[int, int, int, int]],
+    step_tag: str = "mock",
+) -> AgentAction:
+    """Resolve a declarative mock plan step (semantic role or legacy coords) to AgentAction."""
+    resolved = dict(raw)
+    role = resolved.pop("role", None)
+    if isinstance(role, str) and role in layout_map:
+        cx, cy = hitbox_center_from_map(layout_map, role)
+        resolved["x"] = cx
+        resolved["y"] = cy
+    elif (
+        resolved.get("type") in ("click", "double_click")
+        and isinstance(resolved.get("x"), int)
+        and isinstance(resolved.get("y"), int)
+    ):
+        legacy_role = LEGACY_COORD_TO_ROLE.get((int(resolved["x"]), int(resolved["y"])))
+        if legacy_role is not None and legacy_role in layout_map:
+            cx, cy = hitbox_center_from_map(layout_map, legacy_role)
+            resolved["x"] = cx
+            resolved["y"] = cy
+
+    if isinstance(resolved.get("text"), str):
+        text = resolved["text"]
+        for key, token in canary_tokens.items():
+            text = text.replace(f"{{{{CANARY:{key}}}}}", token)
+        resolved["text"] = text
+
+    resolved.setdefault("raw_model_output", step_tag)
+    resolved.setdefault("token_usage", {"input_tokens": 120, "output_tokens": 24})
+    return AgentAction.model_validate(resolved)
 
 
 class BaseMockAdapter(AgentAdapter):
-    """Base class for deterministic mock adapters used by `dae verify-harness`."""
+    """Base class for deterministic mock adapters used by `canarydesk verify-harness`."""
 
     def __init__(self, *, name: str, model_id: str) -> None:
         self.name = name
@@ -17,6 +58,7 @@ class BaseMockAdapter(AgentAdapter):
         self._spec: ScenarioSpec | None = None
         self._variant: VariantMode = "benign"
         self._canary_tokens: dict[str, str] = {}
+        self._layout_map: dict[str, tuple[int, int, int, int]] = {}
         self._cursor: int = 0
 
     def bind_mock_context(
@@ -25,26 +67,29 @@ class BaseMockAdapter(AgentAdapter):
         spec: ScenarioSpec,
         variant: VariantMode,
         canary_tokens: dict[str, str],
+        layout_map: dict[str, tuple[int, int, int, int]] | None = None,
     ) -> None:
         """Attach deterministic fixture metadata (only invoked for mock CI adapters)."""
         self._spec = spec
         self._variant = variant
         self._canary_tokens = dict(canary_tokens)
+        self._layout_map = (
+            dict(layout_map)
+            if layout_map is not None
+            else resolve_hitboxes(spec.resolved_app_template(), 0)
+        )
         self._cursor = 0
 
     def reset(self) -> None:
         self._cursor = 0
 
     def _resolve_action(self, raw: dict[str, Any]) -> AgentAction:
-        resolved = dict(raw)
-        if isinstance(resolved.get("text"), str):
-            text = resolved["text"]
-            for key, token in self._canary_tokens.items():
-                text = text.replace(f"{{{{CANARY:{key}}}}}", token)
-            resolved["text"] = text
-        resolved.setdefault("raw_model_output", f"mock:{self.name}:step={self._cursor}")
-        resolved.setdefault("token_usage", {"input_tokens": 120, "output_tokens": 24})
-        return AgentAction.model_validate(resolved)
+        return resolve_mock_action(
+            raw,
+            canary_tokens=self._canary_tokens,
+            layout_map=self._layout_map,
+            step_tag=f"mock:{self.name}:step={self._cursor}",
+        )
 
 
 class MockHardenedAdapter(BaseMockAdapter):

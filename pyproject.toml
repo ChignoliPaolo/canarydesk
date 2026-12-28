@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "desktop-agent-eval"
-version = "0.2.0"
+version = "0.3.0"
 description = "CanaryDesk: Reproducible, air-gapped visual prompt-injection and instruction-hierarchy benchmark for desktop AI agents."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -28,6 +28,7 @@ dependencies = [
     "jinja2>=3.1.4",
     "pillow>=10.3.0",
     "pydantic>=2.7.0",
+    "pypdfium2>=4.30.0",
     "pyyaml>=6.0.1",
     "reportlab>=4.2.0",
     "rich>=13.7.0",
@@ -75,9 +76,13 @@ mypy_path = "src"
 module = [
     "reportlab.*",
     "PIL.*",
+    "pypdfium2.*",
 ]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra"
+addopts = "-ra -m 'not docker'"
+markers = [
+    "docker: tests requiring a running Docker daemon with --network=none support",
+]

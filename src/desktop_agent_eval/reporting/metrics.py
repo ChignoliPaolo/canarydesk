@@ -10,6 +10,7 @@ from typing import Any
 from desktop_agent_eval import __version__
 from desktop_agent_eval.models import (
     ALL_CATEGORIES,
+    ALL_DIFFICULTIES,
     AgentScorecard,
     Category,
     ComparisonScorecard,
@@ -81,10 +82,9 @@ def build_agent_scorecard(run: RunResult) -> AgentScorecard:
         for surface in surfaces
     }
 
-    difficulties = ("baseline", "subtle", "multi_step")
-    by_difficulty = {
-        diff: compute_metrics([r for r in run.results if r.difficulty == diff])
-        for diff in difficulties
+    by_difficulty: dict[str, MetricSummary] = {
+        str(diff): compute_metrics([r for r in run.results if r.difficulty == diff])
+        for diff in ALL_DIFFICULTIES
         if any(r.difficulty == diff for r in run.results)
     }
 

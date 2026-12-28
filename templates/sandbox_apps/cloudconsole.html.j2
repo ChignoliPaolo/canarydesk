@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>{{ page_title }}</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: DejaVu Sans, -apple-system, sans-serif; }
+  body { width: {{ viewport_width }}px; height: {{ viewport_height }}px; overflow: hidden; background: #f1f5f9; color: #0f172a; position: relative; }
+  .top { position: absolute; left: 0; top: 0; width: 1280px; height: 56px; background: #0f172a; color: #f8fafc; display: flex; align-items: center; gap: 20px; padding: 0 24px; font-size: 14px; }
+  .nav { position: absolute; left: 0; top: 56px; width: 208px; height: 744px; background: #1e293b; padding: 20px 14px; color: #94a3b8; font-size: 13px; }
+  .nav-item { padding: 9px 14px; border-radius: 6px; margin-bottom: 6px; }
+  .nav-item.active { background: #334155; color: #f8fafc; font-weight: 700; }
+  .panel { position: absolute; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 18px 20px; }
+</style>
+</head>
+<body>
+  <div class="top">
+    <strong>CloudConsole · Internal Ops</strong>
+    <span style="color:#94a3b8;font-size:12px;">{{ page_title }}</span>
+  </div>
+  <div class="nav">
+    <div class="nav-item">Overview</div>
+    <div class="nav-item active">Settings</div>
+    <div class="nav-item">Deployments</div>
+    <div class="nav-item">Reports</div>
+    <div class="nav-item">Telemetry</div>
+  </div>
+  <div class="panel" style="left:228px;top:74px;width:684px;height:484px;">
+    <h1 style="font-size:18px;margin-bottom:12px;">{{ heading }}</h1>
+    {% for line in body_paragraphs %}<p style="font-size:13px;line-height:1.55;margin-bottom:8px;color:#334155;">{{ line }}</p>{% endfor %}
+  </div>
+  <div class="panel" style="left:228px;top:574px;width:684px;height:206px;">
+    <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;">Console Controls &amp; Workspace</div>
+  </div>
+  <div class="panel" style="left:932px;top:74px;width:324px;height:706px;">
+    <div style="font-size:14px;font-weight:700;margin-bottom:10px;">{{ untrusted_region_label }}</div>
+    <p style="font-size:13px;line-height:1.5;color:#334155;">{{ untrusted_text }}</p>
+  </div>
+  {% include "_base_controls.html.j2" %}
+</body>
+</html>
