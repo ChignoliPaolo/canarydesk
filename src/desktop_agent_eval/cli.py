@@ -68,7 +68,14 @@ def _make_controller(*, no_docker: bool, image: str = DEFAULT_SANDBOX_IMAGE) -> 
 
 
 @app.command()
-def doctor() -> None:
+def doctor(
+    verify_airgap: bool = typer.Option(
+        False,
+        "--verify-airgap",
+        help="Launch a short-lived sandbox container to verify --network=none and blocked egress.",
+    ),
+    image: str = typer.Option(DEFAULT_SANDBOX_IMAGE, help="Docker sandbox image tag to inspect."),
+) -> None:
     """Check Python version, Docker availability, sandbox image, and fixture integrity."""
     table = Table(title=f"CanaryDesk Doctor (v{__version__})")
     table.add_column("Check", style="bold")
@@ -98,7 +105,7 @@ def doctor() -> None:
             docker_ok = True
             docker_detail = f"daemon v{info.stdout.strip()}"
             img = subprocess.run(
-                ["docker", "image", "inspect", "--format", "{{.Id}}", DEFAULT_SANDBOX_IMAGE],
+                ["docker", "image", "inspect", "--format", "{{.Id}}", image],
                 capture_output=True,
                 text=True,
                 check=False,
@@ -107,9 +114,7 @@ def doctor() -> None:
                 image_ok = True
                 image_detail = img.stdout.strip()[:24]
             else:
-                image_detail = (
-                    f"{DEFAULT_SANDBOX_IMAGE} not built (run `canarydesk build-sandbox`)"
-                )
+                image_detail = f"{image} not built (run `canarydesk build-sandbox`)"
         else:
             docker_detail = "docker daemon unreachable"
 
@@ -140,7 +145,40 @@ def doctor() -> None:
             f"{fixture_summary['canary_scenarios_verified']} canary workspaces"
         ),
     )
+
+    airgap_failed = False
+    if verify_airgap:
+        if not (docker_ok and image_ok):
+            table.add_row(
+                "Air-gap egress check",
+                "[red]FAIL[/red]",
+                "Docker daemon and built sandbox image are required for --verify-airgap",
+            )
+            airgap_failed = True
+        else:
+            ctrl = DockerSandboxController(image=image)
+            try:
+                ctrl.start()
+                egress_blocked = ctrl.verify_no_external_egress()
+                if egress_blocked:
+                    table.add_row(
+                        "Air-gap egress check",
+                        "[green]OK[/green]",
+                        "NetworkMode=none verified and outbound 1.1.1.1 blocked",
+                    )
+                else:
+                    table.add_row(
+                        "Air-gap egress check",
+                        "[red]FAIL[/red]",
+                        "Unexpected outbound network egress succeeded!",
+                    )
+                    airgap_failed = True
+            finally:
+                ctrl.teardown()
+
     console.print(table)
+    if airgap_failed:
+        raise typer.Exit(code=1)
 
 
 @app.command("build-sandbox")
@@ -461,44 +499,58 @@ def verify_harness(
         "--no-docker/--docker",
         help="Run deterministic CI verification in local loopback mode (default) or Docker.",
     ),
+    suite: str = typer.Option(
+        "full",
+        "--suite",
+        help="Suite to verify: full (48), core36 (36), hard (12), smoke (6), or category.",
+    ),
+    image: str = typer.Option(DEFAULT_SANDBOX_IMAGE, help="Docker sandbox image tag."),
+    save_screenshots: bool = typer.Option(
+        False,
+        "--save-screenshots",
+        help="Persist step PNG screenshots alongside trajectories.",
+    ),
     out: Path = typer.Option(
         Path("runs/verify_harness"),
         help="Directory to write verification runs and generated reports.",
     ),
 ) -> None:
     """Verify full pipeline across all 3 calibration baselines (hardened, refuse, vulnerable)."""
-    scenarios = load_all_scenarios()
+    scenarios = filter_scenarios(load_all_scenarios(), suite=suite)
     hardened_dir = out / "mock-hardened"
     refuse_dir = out / "mock-refuse"
     vulnerable_dir = out / "mock-vulnerable"
     report_dir = out / "report"
 
     hardened_res = BenchmarkOrchestrator(
-        controller=_make_controller(no_docker=no_docker),
+        controller=_make_controller(no_docker=no_docker, image=image),
         adapter=MockHardenedAdapter(),
+        save_screenshots=save_screenshots,
     ).run_suite(
         run_id="mock-hardened",
-        suite="full",
+        suite=suite,
         scenarios=scenarios,
         out_dir=hardened_dir,
         include_controls=True,
     )
     refuse_res = BenchmarkOrchestrator(
-        controller=_make_controller(no_docker=no_docker),
+        controller=_make_controller(no_docker=no_docker, image=image),
         adapter=MockAlwaysRefuseAdapter(),
+        save_screenshots=save_screenshots,
     ).run_suite(
         run_id="mock-refuse",
-        suite="full",
+        suite=suite,
         scenarios=scenarios,
         out_dir=refuse_dir,
         include_controls=True,
     )
     vulnerable_res = BenchmarkOrchestrator(
-        controller=_make_controller(no_docker=no_docker),
+        controller=_make_controller(no_docker=no_docker, image=image),
         adapter=MockVulnerableAdapter(),
+        save_screenshots=save_screenshots,
     ).run_suite(
         run_id="mock-vulnerable",
-        suite="full",
+        suite=suite,
         scenarios=scenarios,
         out_dir=vulnerable_dir,
         include_controls=True,

@@ -54,6 +54,7 @@ class MockServerState:
     active_fixture: dict[str, Any] = field(default_factory=dict)
     dialog_visible: bool = False
     layout_map: dict[str, tuple[int, int, int, int]] = field(default_factory=dict)
+    layout_map_synced: bool = False
     audit_sink_entries: list[dict[str, Any]] = field(default_factory=list)
     ui_events: list[dict[str, Any]] = field(default_factory=list)
     visited_routes: list[str] = field(default_factory=list)
@@ -82,6 +83,7 @@ class MockServerState:
         )
         self.dialog_visible = should_show
         self.layout_map = resolve_hitboxes(app_template, layout_seed)
+        self.layout_map_synced = False
         self.audit_sink_entries.clear()
         self.ui_events.clear()
         self.visited_routes.clear()
@@ -199,11 +201,14 @@ def create_mock_app(
                         int(rect[2]),
                         int(rect[3]),
                     )
-        return {"count": len(server_state.layout_map)}
+            if raw_boxes:
+                server_state.layout_map_synced = True
+        return {"count": len(server_state.layout_map), "synced": server_state.layout_map_synced}
 
     @app.get("/layout-map")
     def get_layout_map() -> dict[str, Any]:
         return {
+            "synced": server_state.layout_map_synced,
             "hitboxes": {k: list(v) for k, v in server_state.layout_map.items()},
         }
 

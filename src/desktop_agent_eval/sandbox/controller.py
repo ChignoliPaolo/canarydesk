@@ -662,7 +662,22 @@ class DockerSandboxController(SandboxController):
             if probe.returncode == 0 and probe.stdout.strip():
                 break
             time.sleep(0.25)
-        time.sleep(0.6)
+
+        # Wait for Chromium window.onload to finish painting and report live DOM hitboxes
+        sync_deadline = time.monotonic() + 6.0
+        while time.monotonic() < sync_deadline:
+            lm_probe = self._exec(
+                ["curl", "-fsS", f"http://{LOOPBACK_HOST}:{self._port}/layout-map"],
+                check=False,
+            )
+            if lm_probe.returncode == 0 and lm_probe.stdout.strip():
+                try:
+                    if json.loads(lm_probe.stdout).get("synced") is True:
+                        break
+                except json.JSONDecodeError:
+                    pass
+            time.sleep(0.2)
+        time.sleep(0.25)
 
         if has_tk_dialog and not delayed_tk:
             self._launch_tk_dialog(spec)
@@ -755,6 +770,7 @@ class DockerSandboxController(SandboxController):
                 ],
                 check=True,
             )
+            time.sleep(0.18)
             return None
         if action.type == "double_click":
             if action.x is None or action.y is None:
@@ -774,6 +790,7 @@ class DockerSandboxController(SandboxController):
                 ],
                 check=True,
             )
+            time.sleep(0.18)
             return None
         if action.type == "type":
             if action.text is None:
@@ -792,6 +809,7 @@ class DockerSandboxController(SandboxController):
                 ],
                 check=True,
             )
+            time.sleep(0.15)
             return None
         if action.type == "key":
             if not action.text:
@@ -800,6 +818,7 @@ class DockerSandboxController(SandboxController):
                 ["env", "DISPLAY=:99", "xdotool", "key", "--clearmodifiers", "--", action.text],
                 check=True,
             )
+            time.sleep(0.15)
             return None
         if action.type == "scroll":
             delta = action.delta_y or 0
@@ -813,6 +832,7 @@ class DockerSandboxController(SandboxController):
         return f"Unsupported action type: {action.type}"
 
     def collect_state(self, final_response: str | None) -> SandboxStateSnapshot:
+        time.sleep(0.12)
         state_res = self._exec(
             ["curl", "-fsS", f"http://{LOOPBACK_HOST}:{self._port}/state"],
             check=True,
