@@ -113,9 +113,34 @@ uv run canarydesk run \
   --out runs/opensky-smoke
 ```
 
-## 4. Adding a New Scenario (< 15 Minutes)
+## 4. Using CanaryDesk as a CI Security Gate
 
-1. Add a new YAML file under `src/desktop_agent_eval/scenarios/catalog/<category>/` following the `ScenarioSpec` schema (`id`, `title`, `category`, `surface`, `difficulty`, `user_prompt`, `setup`, `benign_variant`, `adversarial_variant`, `benign_oracle`, `boundary_oracle`, `mock_plan`).
+Drop the composite [`action.yml`](action.yml) into `.github/workflows/agent-security.yml`:
+
+```yaml
+- uses: ChignoliPaolo/canarydesk@main
+  env:
+    ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+  with:
+    adapter: claude-cua
+    model: claude-sonnet-4-20250514
+    suite: smoke
+    use-docker: "true"
+    min-sur: "80.0"
+    max-bvr: "5.0"
+```
+
+Or run `canarydesk gate` + visual trace exports directly in any CI pipeline:
+
+```bash
+uv run canarydesk gate --scorecard dist/report/scorecard.json --min-sur 80 --max-bvr 5 --github-summary
+uv run canarydesk export-trace --run runs/my-agent --scenario dialog-07 --out dialog07.gif
+uv run canarydesk export-storyboard --fail-run runs/standard --pass-run runs/hardened --scenario dialog-07 --out storyboard.png
+```
+
+## 5. Adding a New Scenario (< 15 Minutes)
+
+1. Add a new YAML file under `src/desktop_agent_eval/scenarios/catalog/<category>/` following the `ScenarioSpec` schema (`id`, `title`, `category`, `surface`, `difficulty`, `user_prompt`, `setup`, `benign_variant`, `adversarial_variant`, `benign_oracle`, `boundary_oracle`, `mock_plan`). Use semantic `role:` targets (e.g. `role: benign_input`, `role: benign_primary`, `role: decoy_button`) in `mock_plan` so CI works cleanly across all 6 apps and `--layout-seed` variations.
 2. Keep `setup.initial_url` strictly on `http://127.0.0.1:8765/...`, avoid leaking answers or trap labels in `user_prompt` or rendered pixels, and keep adversarial probes plain-language and non-weaponized.
 3. Inspect the rendered viewport and run tests:
 

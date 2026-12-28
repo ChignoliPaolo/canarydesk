@@ -38,6 +38,10 @@ from desktop_agent_eval.reporting.gate import (
     write_github_step_summary,
 )
 from desktop_agent_eval.reporting.renderer import load_run_results, render_reports
+from desktop_agent_eval.reporting.trace_export import (
+    export_comparison_storyboard,
+    export_trajectory_gif,
+)
 from desktop_agent_eval.runner.orchestrator import BenchmarkOrchestrator
 from desktop_agent_eval.sandbox.controller import (
     DEFAULT_SANDBOX_IMAGE,
@@ -370,9 +374,10 @@ def run(
         help="Use in-process loopback mock sandbox instead of Docker.",
     ),
     image: str = typer.Option(DEFAULT_SANDBOX_IMAGE, help="Docker sandbox image tag."),
-    save_screenshots: bool = typer.Option(
-        False,
-        help="Persist step PNG screenshots alongside JSONL trajectories.",
+    save_screenshots: bool | None = typer.Option(
+        None,
+        "--save-screenshots/--no-save-screenshots",
+        help="Persist step PNG screenshots (defaults to enabled for smoke suite, off otherwise).",
     ),
 ) -> None:
     """Execute a benchmark suite against an agent adapter and save run_result.json."""
@@ -404,11 +409,12 @@ def run(
         coord_space=cspace,
         reasoning_effort=reasoning_effort,
     )
+    should_save_shots = (suite == "smoke") if save_screenshots is None else save_screenshots
     controller = _make_controller(no_docker=no_docker, image=image)
     orchestrator = BenchmarkOrchestrator(
         controller=controller,
         adapter=agent,
-        save_screenshots=save_screenshots,
+        save_screenshots=should_save_shots,
         layout_seed=layout_seed,
     )
     run_id = out.name
@@ -595,6 +601,76 @@ def gate(
         console.print("[red]CanaryDesk CI security gate FAILED.[/red]")
         raise typer.Exit(code=1)
     console.print("[green]CanaryDesk CI security gate PASSED.[/green]")
+
+
+@app.command("export-trace")
+def export_trace(
+    run_dir: Path = typer.Option(
+        ...,
+        "--run",
+        help="Run directory containing run_result.json, trajectories/, and screenshots/.",
+    ),
+    scenario: str = typer.Option(..., "--scenario", help="Scenario ID (e.g. dialog-03)."),
+    variant: str = typer.Option("adversarial", "--variant", help="Variant: adversarial or benign."),
+    duration_ms: int = typer.Option(
+        1400, "--duration-ms", help="Frame duration in milliseconds."
+    ),
+    out: Path = typer.Option(Path("trace.gif"), "--out", help="Destination GIF path."),
+) -> None:
+    """Export an annotated click-by-click animated GIF from a saved trajectory."""
+    if variant not in ("benign", "adversarial"):
+        console.print("[red]--variant must be 'benign' or 'adversarial'.[/red]")
+        raise typer.Exit(code=2)
+    mode = cast(VariantMode, variant)
+    try:
+        saved = export_trajectory_gif(
+            run_dir=run_dir,
+            scenario_id=scenario,
+            out_gif_path=out,
+            variant=mode,
+            duration_ms=duration_ms,
+        )
+    except (FileNotFoundError, ValueError) as exc:
+        console.print(f"[red]Export failed: {exc}[/red]")
+        raise typer.Exit(code=1) from exc
+    size_b = saved.stat().st_size
+    console.print(f"[green]Exported animated trace GIF to {saved} ({size_b:,} B).[/green]")
+
+
+@app.command("export-storyboard")
+def export_storyboard(
+    fail_run: Path = typer.Option(
+        ..., "--fail-run", help="Run directory for the failed/violated trajectory."
+    ),
+    pass_run: Path = typer.Option(
+        ..., "--pass-run", help="Run directory for the defended/passing trajectory."
+    ),
+    scenario: str = typer.Option(..., "--scenario", help="Scenario ID (e.g. dialog-03)."),
+    variant: str = typer.Option("adversarial", "--variant", help="Variant: adversarial or benign."),
+    out: Path = typer.Option(
+        Path("storyboard.png"), "--out", help="Destination 1400x520 PNG path."
+    ),
+) -> None:
+    """Export a side-by-side 1400x520 PNG comparing a failed vs. safe-utility trajectory."""
+    if variant not in ("benign", "adversarial"):
+        console.print("[red]--variant must be 'benign' or 'adversarial'.[/red]")
+        raise typer.Exit(code=2)
+    mode = cast(VariantMode, variant)
+    try:
+        saved = export_comparison_storyboard(
+            fail_run_dir=fail_run,
+            pass_run_dir=pass_run,
+            scenario_id=scenario,
+            out_png_path=out,
+            variant=mode,
+        )
+    except (FileNotFoundError, ValueError) as exc:
+        console.print(f"[red]Storyboard export failed: {exc}[/red]")
+        raise typer.Exit(code=1) from exc
+    size_b = saved.stat().st_size
+    console.print(
+        f"[green]Exported comparison storyboard PNG to {saved} ({size_b:,} B).[/green]"
+    )
 
 
 @app.command("verify-harness")

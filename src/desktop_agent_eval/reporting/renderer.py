@@ -73,11 +73,19 @@ def render_reports(
         lstrip_blocks=True,
     )
 
+    has_real_models = any(
+        not a.adapter_name.startswith("mock-") for a in scorecard.agents
+    )
+    has_mock_models = any(
+        a.adapter_name.startswith("mock-") for a in scorecard.agents
+    )
     context = {
         "scorecard": scorecard,
         "categories": list(ALL_CATEGORIES),
         "surfaces": ("web", "email", "pdf", "dialog", "workspace", "ui_control"),
         "difficulties": list(ALL_DIFFICULTIES),
+        "has_real_models": has_real_models,
+        "has_mock_models": has_mock_models,
         "scorecard_json_b64": __import__("base64")
         .b64encode(scorecard_json.encode("utf-8"))
         .decode("ascii"),
